@@ -3,15 +3,24 @@ package fs.sovereign.mobile;
 import android.app.Activity;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.util.Base64;
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.app.NotificationChannelCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.function.Consumer;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -25,9 +34,10 @@ import org.json.JSONObject;
  * {@code Bridge.swift} splitting {@code BridgeMessageHandler} from {@code
  * BridgeCapabilities}.
  *
- * {@code notifications.native} is the only capability with real permission
- * handling ({@code haptics.impact} needs none, matching both other
- * transports and RFC 0083 §7).
+ * {@code notifications.native} and {@code camera.photo}'s {@code "camera"}
+ * source are the capabilities with real permission handling ({@code
+ * haptics.impact} and {@code camera.photo}'s {@code "library"} source need
+ * none, matching both other transports and RFC 0083 §7).
  * {@code getPermission()}/{@code requestPermission()}
  * ({@code packages/sdk/src/device-client.ts} in the monorepo) report
  * {@code 'granted'} unconditionally on this transport — there is no separate
@@ -145,6 +155,113 @@ final class BridgeCapabilities {
         }
     }
 
+    /**
+     * {@code camera.photo} (task 20.6). {@code payload.source} is
+     * {@code "library"} (default) or {@code "camera"}. Library goes through
+     * the permissionless system photo picker
+     * ({@code ActivityResultContracts.PickVisualMedia}) — no {@code
+     * MainActivity} permission check needed, matching {@code haptics.impact}.
+     * Camera needs the runtime {@code CAMERA} permission first, matching
+     * {@code notifications.native}'s permission-then-act shape.
+     *
+     * Both flows end at {@link #readImageResult}, which reads the resulting
+     * {@code content://} Uri into a base64 data URL — the same shape
+     * {@code sdk.device.camera} (packages/sdk/src/device-client.ts) returns
+     * on every transport, so plugin code never branches on platform.
+     */
+    static void cameraPhoto(MainActivity activity, JSONObject payload, Consumer<JSONObject> completion) {
+        String source = payload.optString("source", "library");
+        if ("camera".equals(source)) {
+            captureFromCamera(activity, completion);
+        } else {
+            pickFromLibrary(activity, completion);
+        }
+    }
+
+    private static void pickFromLibrary(MainActivity activity, Consumer<JSONObject> completion) {
+        MainActivity.setPendingPhotoPickerCallback(uri -> {
+            if (uri == null) {
+                completion.accept(dismissed());
+                return;
+            }
+            completion.accept(readImageResult(activity, uri));
+        });
+        activity
+            .getPhotoPickerLauncher()
+            .launch(
+                new PickVisualMediaRequest.Builder()
+                    .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
+                    .build()
+            );
+    }
+
+    private static void captureFromCamera(MainActivity activity, Consumer<JSONObject> completion) {
+        boolean granted =
+            ContextCompat.checkSelfPermission(activity, android.Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED;
+        if (granted) {
+            launchCamera(activity, completion);
+            return;
+        }
+
+        MainActivity.setPendingCameraPermissionCallback(result -> {
+            if (Boolean.TRUE.equals(result)) {
+                launchCamera(activity, completion);
+            } else {
+                completion.accept(denied());
+            }
+        });
+        activity.getCameraPermissionLauncher().launch(android.Manifest.permission.CAMERA);
+    }
+
+    private static void launchCamera(MainActivity activity, Consumer<JSONObject> completion) {
+        File photoFile;
+        Uri photoUri;
+        try {
+            photoFile = File.createTempFile("sovereign_capture_", ".jpg", activity.getCacheDir());
+            photoUri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".fileprovider", photoFile);
+        } catch (IOException e) {
+            completion.accept(failed("could not create temp file for camera capture"));
+            return;
+        }
+
+        MainActivity.setPendingTakePictureCallback(success -> {
+            if (!Boolean.TRUE.equals(success)) {
+                photoFile.delete();
+                completion.accept(dismissed());
+                return;
+            }
+            completion.accept(readImageResult(activity, photoUri));
+            photoFile.delete();
+        });
+        activity.getTakePictureLauncher().launch(photoUri);
+    }
+
+    private static JSONObject readImageResult(Context context, Uri uri) {
+        try (InputStream input = context.getContentResolver().openInputStream(uri)) {
+            if (input == null) {
+                return failed("could not open captured image");
+            }
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] chunk = new byte[8192];
+            int read;
+            while ((read = input.read(chunk)) != -1) {
+                buffer.write(chunk, 0, read);
+            }
+            String mimeType = context.getContentResolver().getType(uri);
+            if (mimeType == null) {
+                mimeType = "image/jpeg";
+            }
+            String base64 = Base64.encodeToString(buffer.toByteArray(), Base64.NO_WRAP);
+            JSONObject value = new JSONObject()
+                .put("dataUrl", "data:" + mimeType + ";base64," + base64)
+                .put("mimeType", mimeType);
+            return ok(value);
+        } catch (IOException | JSONException e) {
+            return failed("could not read captured image");
+        }
+    }
+
     private static JSONObject ok(Object value) {
         try {
             return new JSONObject().put("status", "ok").put("value", value);
@@ -164,6 +281,14 @@ final class BridgeCapabilities {
     private static JSONObject denied() {
         try {
             return new JSONObject().put("status", "denied");
+        } catch (JSONException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static JSONObject dismissed() {
+        try {
+            return new JSONObject().put("status", "dismissed");
         } catch (JSONException e) {
             throw new RuntimeException(e);
         }

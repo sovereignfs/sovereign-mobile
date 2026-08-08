@@ -72,6 +72,11 @@ class MainViewController: CAPBridgeViewController {
         originalNavigationDelegate = webView?.navigationDelegate as? WebViewDelegationHandler
         webView?.navigationDelegate = self
         localModeScripts = webView?.configuration.userContentController.userScripts ?? []
+        // camera.photo (task 20.6) presents PHPickerViewController/
+        // UIImagePickerController modally, so BridgeMessageHandler needs a
+        // presenter — set here rather than at the property's declaration
+        // since `self` isn't available until after `super.viewDidLoad()`.
+        bridgeMessageHandler.presenter = self
         addLaunchOverlay()
     }
 
@@ -210,7 +215,8 @@ class MainViewController: CAPBridgeViewController {
                   shell: Object.freeze({ name: 'sovereign-mobile', version: '\(version)', platform: 'ios' }),
                   capabilities: [
                     { name: 'haptics.impact', version: 1 },
-                    { name: 'notifications.native', version: 1 }
+                    { name: 'notifications.native', version: 1 },
+                    { name: 'camera.photo', version: 1 }
                   ],
                   invoke: function (capability, payload) {
                     return new Promise(function (resolve) {

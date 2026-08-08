@@ -41,4 +41,15 @@
          notificationPermissionLauncher. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- camera.photo (task 20.6): CAMERA is a runtime permission requested
+         only for the "camera" source, on first use — see
+         BridgeCapabilities.cameraPhoto / MainActivity's
+         cameraPermissionLauncher. The "library" source needs no manifest
+         permission at all: it goes through the system photo picker
+         (ActivityResultContracts.PickVisualMedia), which runs out-of-process
+         and hands back a scoped content:// Uri, the same reason
+         READ_MEDIA_IMAGES / READ_EXTERNAL_STORAGE is deliberately absent
+         here. -->
+    <uses-permission android:name="android.permission.CAMERA" />
 </manifest>

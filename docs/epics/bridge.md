@@ -10,7 +10,8 @@
 ⏳ In Progress — 20.3 done (adapter + haptics.impact + notifications.native,
 per [ADR 0004](../adrs/0004-shared-device-bridge-contract-with-desktop.md)'s
 "v1 ships the thin slice" framing, not split across separate tasks as this
-doc originally implied); 20.5–20.9 still 📋 Planned
+doc originally implied); 20.6 done (camera.photo); 20.5, 20.7–20.9 still
+📋 Planned
 
 ## Overview
 
@@ -146,7 +147,26 @@ RFC 0016 (Web Push) — both owned centrally.
 
 ---
 
-#### 📋 20.6 — Native photo picker and camera capture
+#### ✅ 20.6 — Native photo picker and camera capture
+
+> **Closed.** `camera.photo(source, pluginId?)` — same additive-registry
+> shape RFC 0083 §7 called out for this capability, not a new mechanism.
+> Implemented on all three tiers: native (`BridgeCapabilities.cameraPhoto`
+> in
+> [BridgeCapabilities.java](../android/app/src/main/java/fs/sovereign/mobile/BridgeCapabilities.java)
+> and
+> [Bridge.swift](../ios/App/App/Bridge.swift)), the shared SDK surface
+> (`camera` export, `packages/sdk/src/device-client.ts` in the monorepo),
+> and a browser fallback (hidden `<input type="file">`, `capture`
+> attribute hints at the device camera). No `@capacitor/camera` dependency
+> — matches haptics/notifications.native's precedent of calling native OS
+> APIs directly (`PickVisualMedia`/`TakePicture` on Android,
+> `PHPickerViewController`/`UIImagePickerController` on iOS) rather than
+> pulling in a Capacitor plugin. Unit tests cover the SDK-layer bridge/
+> fallback logic (`packages/sdk/src/__tests__/device-client.test.ts`); no
+> native XCTest/Espresso harness exists in this repo (same gap 20.3 noted),
+> so the native halves were verified empirically on Android
+> Emulator/iOS Simulator, not via an example plugin.
 
 **Goal:** Expose native photo selection and camera capture through
 `sdk.device.*` without plugins importing Capacitor directly.
