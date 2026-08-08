@@ -1,6 +1,5 @@
 package fs.sovereign.mobile;
 
-import android.app.Activity;
 import android.net.Uri;
 import android.webkit.WebView;
 import androidx.activity.result.ActivityResultLauncher;
@@ -29,10 +28,10 @@ final class BridgeMessageListener implements WebViewCompat.WebMessageListener {
 
     static final String JS_OBJECT_NAME = "sovereignBridge";
 
-    private final Activity activity;
+    private final MainActivity activity;
     private final ActivityResultLauncher<String> notificationPermissionLauncher;
 
-    BridgeMessageListener(Activity activity, ActivityResultLauncher<String> notificationPermissionLauncher) {
+    BridgeMessageListener(MainActivity activity, ActivityResultLauncher<String> notificationPermissionLauncher) {
         this.activity = activity;
         this.notificationPermissionLauncher = notificationPermissionLauncher;
     }
@@ -72,6 +71,13 @@ final class BridgeMessageListener implements WebViewCompat.WebMessageListener {
                 BridgeCapabilities.notificationsNative(
                     activity,
                     notificationPermissionLauncher,
+                    payload,
+                    result -> activity.runOnUiThread(() -> respond(replyProxy, id, result))
+                );
+                break;
+            case "camera.photo":
+                BridgeCapabilities.cameraPhoto(
+                    activity,
                     payload,
                     result -> activity.runOnUiThread(() -> respond(replyProxy, id, result))
                 );

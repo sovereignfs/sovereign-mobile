@@ -298,7 +298,8 @@ public class NavigationPolicyWebViewClient extends BridgeWebViewClient {
             "', platform: 'android' }),\n" +
             "      capabilities: [\n" +
             "        { name: 'haptics.impact', version: 1 },\n" +
-            "        { name: 'notifications.native', version: 1 }\n" +
+            "        { name: 'notifications.native', version: 1 },\n" +
+            "        { name: 'camera.photo', version: 1 }\n" +
             "      ],\n" +
             "      invoke: function (capability, payload) {\n" +
             "        return new Promise(function (resolve) {\n" +

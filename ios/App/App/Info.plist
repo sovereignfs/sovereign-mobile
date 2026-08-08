@@ -24,6 +24,12 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- camera.photo (task 20.6): only the camera source needs a usage
+	     string. The library source goes through PHPickerViewController,
+	     which runs out-of-process and needs no NSPhotoLibraryUsageDescription
+	     at all in iOS 14+ — see Bridge.swift's cameraPhoto doc comment. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Sovereign uses the camera only when you choose to attach a photo you just took.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

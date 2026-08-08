@@ -88,13 +88,21 @@ assumed:
   reporting or analytics must follow Sovereign's privacy-first posture and
   be opt-in or operator-controlled." Nothing in this codebase contradicts
   that — no analytics SDK, no crash reporter, is integrated.
-- **Only two native capabilities exist today**
+- **Three native capabilities exist today**
   ([BridgeCapabilities.java](../android/app/src/main/java/fs/sovereign/mobile/BridgeCapabilities.java),
   [Bridge.swift](../ios/App/App/Bridge.swift)): `haptics.impact` (no data,
-  no permission) and `notifications.native` (local notifications only —
-  not push/remote; requires the OS notification permission, requested
-  inline at point of use). No camera, location, contacts, microphone, or
-  any other sensitive capability is implemented.
+  no permission), `notifications.native` (local notifications only — not
+  push/remote; requires the OS notification permission, requested inline at
+  point of use), and `camera.photo` (task 20.6 — picks a photo from the
+  library or captures one from the camera, returned to the calling plugin
+  as a base64 data URL; the library source needs no permission at all
+  (system photo picker), the camera source requires the OS camera
+  permission, requested inline at point of use). No location, contacts,
+  microphone, or any other sensitive capability is implemented. Every
+  `camera.photo` call is entirely user-initiated (a plugin button, not
+  something the app does on its own) and the resulting image never leaves
+  the device except to whichever instance origin the calling plugin itself
+  sends it to — the shell has no camera-photo-specific network destination.
 - **What the app stores locally**: the list of instance URLs the user has
   added (`@capacitor/preferences`, on-device only) and the session cookie
   for whichever instance is currently loaded (browser/WebView cookie jar,
@@ -191,8 +199,15 @@ For whoever submits, and to pre-empt reviewer questions about an app that's
     notification permission — backs `notifications.native` (local
     notifications only, not push). Requested inline, not at launch — see
     [BridgeCapabilities.java](../android/app/src/main/java/fs/sovereign/mobile/BridgeCapabilities.java).
-  - No camera, location, contacts, microphone, or other sensitive
-    permission is requested by anything in this repo.
+  - `android.permission.CAMERA` / iOS `NSCameraUsageDescription` — backs
+    `camera.photo`'s `"camera"` source only. Requested inline, at the point
+    a plugin calls `sdk.device.camera.photo('camera', ...)` — never at
+    launch. The `"library"` source needs no permission on either platform
+    (Android's system photo picker, iOS's `PHPickerViewController`, both
+    run out-of-process and hand back a scoped reference to just the photo
+    the user picked).
+  - No location, contacts, microphone, or other sensitive permission is
+    requested by anything in this repo.
 - [ ] **External links leave the app**: same-origin content (the connected
       instance) stays in-app; cross-origin links open in the system
       browser — see [ADR 0007](adrs/0007-navigation-policy-enforcement.md).

@@ -1,5 +1,6 @@
 package fs.sovereign.mobile;
 
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -8,6 +9,7 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.BridgeActivity;
@@ -47,6 +49,77 @@ public class MainActivity extends BridgeActivity {
 
     ActivityResultLauncher<String> getNotificationPermissionLauncher() {
         return notificationPermissionLauncher;
+    }
+
+    /**
+     * {@code camera.photo} (task 20.6) launchers — same "must be a field
+     * initializer, registered before {@code STARTED}" constraint as {@link
+     * #notificationPermissionLauncher} above. Three, mirroring the two
+     * distinct flows {@code BridgeCapabilities.cameraPhoto} drives: picking
+     * from the library needs no permission launcher at all (the system photo
+     * picker is permissionless — see AndroidManifest.xml's CAMERA permission
+     * doc comment), capturing from the camera needs both a runtime
+     * permission request and the actual capture launcher.
+     */
+    private static Consumer<Uri> pendingPhotoPickerCallback;
+    private static Consumer<Boolean> pendingCameraPermissionCallback;
+    private static Consumer<Boolean> pendingTakePictureCallback;
+
+    private final ActivityResultLauncher<PickVisualMediaRequest> photoPickerLauncher = registerForActivityResult(
+        new ActivityResultContracts.PickVisualMedia(),
+        uri -> {
+            Consumer<Uri> callback = pendingPhotoPickerCallback;
+            pendingPhotoPickerCallback = null;
+            if (callback != null) {
+                callback.accept(uri);
+            }
+        }
+    );
+
+    private final ActivityResultLauncher<String> cameraPermissionLauncher = registerForActivityResult(
+        new ActivityResultContracts.RequestPermission(),
+        granted -> {
+            Consumer<Boolean> callback = pendingCameraPermissionCallback;
+            pendingCameraPermissionCallback = null;
+            if (callback != null) {
+                callback.accept(granted);
+            }
+        }
+    );
+
+    private final ActivityResultLauncher<Uri> takePictureLauncher = registerForActivityResult(
+        new ActivityResultContracts.TakePicture(),
+        success -> {
+            Consumer<Boolean> callback = pendingTakePictureCallback;
+            pendingTakePictureCallback = null;
+            if (callback != null) {
+                callback.accept(success);
+            }
+        }
+    );
+
+    static void setPendingPhotoPickerCallback(Consumer<Uri> callback) {
+        pendingPhotoPickerCallback = callback;
+    }
+
+    static void setPendingCameraPermissionCallback(Consumer<Boolean> callback) {
+        pendingCameraPermissionCallback = callback;
+    }
+
+    static void setPendingTakePictureCallback(Consumer<Boolean> callback) {
+        pendingTakePictureCallback = callback;
+    }
+
+    ActivityResultLauncher<PickVisualMediaRequest> getPhotoPickerLauncher() {
+        return photoPickerLauncher;
+    }
+
+    ActivityResultLauncher<String> getCameraPermissionLauncher() {
+        return cameraPermissionLauncher;
+    }
+
+    ActivityResultLauncher<Uri> getTakePictureLauncher() {
+        return takePictureLauncher;
     }
 
     /**

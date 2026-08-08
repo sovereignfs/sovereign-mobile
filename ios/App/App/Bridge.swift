@@ -1,4 +1,6 @@
+import AVFoundation
 import Foundation
+import PhotosUI
 import UIKit
 import UserNotifications
 import WebKit
@@ -22,6 +24,12 @@ import WebKit
 final class BridgeMessageHandler: NSObject, WKScriptMessageHandler {
     static let handlerName = "sovereignBridge"
 
+    /// Set once from `MainViewController.capacitorDidLoad()` — `camera.photo`
+    /// (task 20.6) is the only capability that needs to present a view
+    /// controller modally, so this is `weak` (no ownership cycle back to the
+    /// view controller that owns this handler) and `nil` until then.
+    weak var presenter: UIViewController?
+
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let webView = message.webView,
               let body = message.body as? [String: Any],
@@ -37,6 +45,16 @@ final class BridgeMessageHandler: NSObject, WKScriptMessageHandler {
             respond(webView, id: id, result: BridgeCapabilities.hapticsImpact(payload: payload))
         case "notifications.native":
             BridgeCapabilities.notificationsNative(payload: payload) { result in
+                DispatchQueue.main.async {
+                    self.respond(webView, id: id, result: result)
+                }
+            }
+        case "camera.photo":
+            guard let presenter = presenter else {
+                respond(webView, id: id, result: ["status": "failed", "error": "no presenter available"])
+                return
+            }
+            BridgeCapabilities.cameraPhoto(payload: payload, presenter: presenter) { result in
                 DispatchQueue.main.async {
                     self.respond(webView, id: id, result: result)
                 }
@@ -61,9 +79,10 @@ final class BridgeMessageHandler: NSObject, WKScriptMessageHandler {
 /// plumbing above — mirrors `sovereign-desktop`'s `src-tauri/src/bridge.rs`
 /// splitting `bridge_invoke`'s dispatch from `notify()`.
 ///
-/// `notifications.native` is the only capability with real permission
-/// handling (`haptics.impact` needs none, matching the desktop transport and
-/// RFC 0083 §7). `getPermission()`/`requestPermission()`
+/// `notifications.native` and `camera.photo`'s `"camera"` source are the
+/// capabilities with real permission handling (`haptics.impact` and
+/// `camera.photo`'s `"library"` source need none, matching the desktop
+/// transport and RFC 0083 §7). `getPermission()`/`requestPermission()`
 /// (`packages/sdk/src/device-client.ts` in the monorepo) report `'granted'`
 /// unconditionally on this transport — there is no separate permission-query
 /// action here either, for the same reason as desktop: the OS gates the
@@ -126,5 +145,140 @@ enum BridgeCapabilities {
                 completion(["status": "ok", "value": NSNull()])
             }
         }
+    }
+
+    /// `camera.photo` (task 20.6). `payload["source"]` is `"library"`
+    /// (default) or `"camera"`. Library goes through `PHPickerViewController`
+    /// — out-of-process and permissionless in iOS 14+, matching
+    /// `haptics.impact`'s "no manifest permission needed" posture (see
+    /// Info.plist's doc comment: no `NSPhotoLibraryUsageDescription` is
+    /// required for this API). Camera needs `AVCaptureDevice`'s runtime
+    /// video-capture permission first, matching `notifications.native`'s
+    /// permission-then-act shape.
+    static func cameraPhoto(payload: [String: Any], presenter: UIViewController, completion: @escaping ([String: Any]) -> Void) {
+        let source = payload["source"] as? String ?? "library"
+        if source == "camera" {
+            captureFromCamera(presenter: presenter, completion: completion)
+        } else {
+            pickFromLibrary(presenter: presenter, completion: completion)
+        }
+    }
+
+    /// Strong reference kept alive only while a picker is on screen —
+    /// `PHPickerViewController.delegate`/`UIImagePickerController.delegate`
+    /// are both `weak`, so nothing else retains the coordinator between
+    /// `present()` and the delegate callback firing.
+    fileprivate static var activeCoordinator: CameraCoordinator?
+
+    fileprivate static func releaseCoordinator(_ coordinator: CameraCoordinator) {
+        if activeCoordinator === coordinator {
+            activeCoordinator = nil
+        }
+    }
+
+    fileprivate static func imageResult(_ image: UIImage) -> [String: Any] {
+        guard let data = image.jpegData(compressionQuality: 0.85) else {
+            return ["status": "failed", "error": "could not encode captured image"]
+        }
+        let base64 = data.base64EncodedString()
+        return ["status": "ok", "value": ["dataUrl": "data:image/jpeg;base64,\(base64)", "mimeType": "image/jpeg"]]
+    }
+
+    private static func pickFromLibrary(presenter: UIViewController, completion: @escaping ([String: Any]) -> Void) {
+        var config = PHPickerConfiguration(photoLibrary: .shared())
+        config.filter = .images
+        config.selectionLimit = 1
+        let picker = PHPickerViewController(configuration: config)
+        let coordinator = CameraCoordinator(completion: completion)
+        activeCoordinator = coordinator
+        picker.delegate = coordinator
+        presenter.present(picker, animated: true)
+    }
+
+    private static func captureFromCamera(presenter: UIViewController, completion: @escaping ([String: Any]) -> Void) {
+        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+            completion(["status": "unavailable", "capability": "camera.photo"])
+            return
+        }
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            presentCamera(presenter: presenter, completion: completion)
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { granted in
+                DispatchQueue.main.async {
+                    if granted {
+                        presentCamera(presenter: presenter, completion: completion)
+                    } else {
+                        completion(["status": "denied"])
+                    }
+                }
+            }
+        default:
+            completion(["status": "denied"])
+        }
+    }
+
+    private static func presentCamera(presenter: UIViewController, completion: @escaping ([String: Any]) -> Void) {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        let coordinator = CameraCoordinator(completion: completion)
+        activeCoordinator = coordinator
+        picker.delegate = coordinator
+        presenter.present(picker, animated: true)
+    }
+}
+
+/// Delegate object for both `camera.photo` picker flows — a single class
+/// rather than two since `PHPickerViewControllerDelegate` and
+/// `UIImagePickerControllerDelegate` declare no conflicting requirements,
+/// and `BridgeCapabilities.activeCoordinator` only needs to hold one type.
+private final class CameraCoordinator: NSObject, PHPickerViewControllerDelegate, UIImagePickerControllerDelegate,
+    UINavigationControllerDelegate
+{
+    private let completion: ([String: Any]) -> Void
+
+    init(completion: @escaping ([String: Any]) -> Void) {
+        self.completion = completion
+    }
+
+    // MARK: PHPickerViewControllerDelegate (library)
+
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        BridgeCapabilities.releaseCoordinator(self)
+        guard let provider = results.first?.itemProvider, provider.canLoadObject(ofClass: UIImage.self) else {
+            completion(["status": "dismissed"])
+            return
+        }
+        provider.loadObject(ofClass: UIImage.self) { object, _ in
+            DispatchQueue.main.async {
+                guard let image = object as? UIImage else {
+                    self.completion(["status": "failed", "error": "could not load selected image"])
+                    return
+                }
+                self.completion(BridgeCapabilities.imageResult(image))
+            }
+        }
+    }
+
+    // MARK: UIImagePickerControllerDelegate (camera)
+
+    func imagePickerController(
+        _ picker: UIImagePickerController,
+        didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
+    ) {
+        picker.dismiss(animated: true)
+        BridgeCapabilities.releaseCoordinator(self)
+        guard let image = info[.originalImage] as? UIImage else {
+            completion(["status": "failed", "error": "no image captured"])
+            return
+        }
+        completion(BridgeCapabilities.imageResult(image))
+    }
+
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+        picker.dismiss(animated: true)
+        BridgeCapabilities.releaseCoordinator(self)
+        completion(["status": "dismissed"])
     }
 }
