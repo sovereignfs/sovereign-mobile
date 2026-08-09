@@ -10,6 +10,9 @@ ext {
     coreSplashScreenVersion = '1.2.0'
     androidxWebkitVersion = '1.14.0'
     androidxBiometricVersion = '1.1.0'
+    // Native push (RFC 0087, workstream 0005 leg 4).
+    androidxSecurityCryptoVersion = '1.1.0'
+    firebaseBomVersion = '33.5.1'
     junitVersion = '4.13.2'
     androidxJunitVersion = '1.3.0'
     androidxEspressoCoreVersion = '3.7.0'

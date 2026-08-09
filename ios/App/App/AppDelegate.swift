@@ -31,6 +31,19 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     func applicationDidBecomeActive(_ application: UIApplication) {
         // Restart any tasks that were paused (or not yet started) while the application was inactive. If the application was previously in the background, optionally refresh the user interface.
+
+        // RFC 0087, workstream 0005 leg 4 — cheap and idempotent; see
+        // PushRegistration.swift's own doc comment for why this is entirely
+        // native with no page-JS involvement.
+        PushRegistration.attemptRegistrationIfNeeded()
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        PushRegistration.handleDeviceToken(deviceToken)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        PushRegistration.handleRegistrationFailure(error)
     }
 
     func applicationWillTerminate(_ application: UIApplication) {

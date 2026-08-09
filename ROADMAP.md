@@ -58,7 +58,7 @@ once Phase 2 ships, as product need identifies them.
 
 | Slot  | Task                                   | Status | Epic task                                                                 |
 | ----- | -------------------------------------- | ------ | ------------------------------------------------------------------------- |
-| 0.3.1 | Native push notifications (APNs/FCM)   | 📋     | [20.5](docs/epics/bridge.md#-205--native-push-notifications-apnsfcm)      |
+| 0.3.1 | Native push notifications (APNs/FCM)   | ✅     | [20.5](docs/epics/bridge.md#-205--native-push-notifications-apnsfcm)      |
 | 0.3.2 | Native photo picker and camera capture | ✅     | [20.6](docs/epics/bridge.md#-206--native-photo-picker-and-camera-capture) |
 | 0.3.3 | Biometric auth capability              | ✅     | [20.7](docs/epics/bridge.md#-207--biometric-auth-capability)              |
 | 0.3.4 | Haptics capability                     | ✅     | [20.8](docs/epics/bridge.md#-208--haptics-capability)                     |

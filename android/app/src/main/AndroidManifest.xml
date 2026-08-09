@@ -38,6 +38,22 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Native push (RFC 0087, workstream 0005 leg 4). Only actually
+             receives messages once android/app/google-services.json exists
+             (see that file's own doc note) — the google-services Gradle
+             plugin that wires real Firebase project config is applied
+             conditionally on its presence (android/app/build.gradle,
+             Capacitor's own standard scaffolded pattern). Declaring the
+             service unconditionally is safe either way: with no config,
+             Firebase's own SDK never delivers to it. -->
+        <service
+            android:name=".SovereignFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
     </application>
 
     <!-- Permissions -->

@@ -10,8 +10,9 @@
 ⏳ In Progress — 20.3 done (adapter + haptics.impact + notifications.native,
 per [ADR 0004](../adrs/0004-shared-device-bridge-contract-with-desktop.md)'s
 "v1 ships the thin slice" framing, not split across separate tasks as this
-doc originally implied); 20.6 done (camera.photo); 20.7 done (biometric
-auth); 20.5 and 20.9 still 📋 Planned
+doc originally implied); 20.5 done (native push, environment-gated — real
+credentials/hardware verification still pending, see that task's own note);
+20.6 done (camera.photo); 20.7 done (biometric auth); 20.9 still 📋 Planned
 
 ## Overview
 
@@ -121,12 +122,67 @@ Capacitor plugin calls.
 
 ---
 
-#### 📋 20.5 — Native push notifications (APNs/FCM)
+#### ✅ 20.5 — Native push notifications (APNs/FCM)
 
-**Goal:** Add native push notification support so users receive alerts when
-the app is not open.
+> **Rescoped by sovereign RFC 0087** (this task's goal/deliverables below
+> are the pre-RFC-0087 sketch — kept for history, not accurate to what
+> shipped). The registration API, encrypted-relay fan-out, and `apps/relay`
+> service are the `sovereign` monorepo's own task 4.7, not this task's work.
+> What actually shipped here is the client-side half: Capacitor push
+> registration for the device token, on-device keypair generation, the iOS
+> Notification Service Extension, and the Android background handler.
+>
+> **Deliberately entirely native — no `sdk.device.*`/`sovereignBridge`
+> capability**, unlike every other bridge capability in this file. Two hard
+> reasons, not an oversight: (1) this WebView has no isolation between shell
+> chrome and plugin JS — anything reachable from
+> `window.__SOVEREIGN_BRIDGE__` is reachable by _any_ plugin, and the push
+> encryption keypair is exactly the kind of secret RFC 0083 §7 already rules
+> must never be plugin-facing; (2) `AGENTS.md`'s device bridge rules require
+> a `sovereign` monorepo RFC 0083 registry entry _before_ any new page-JS-
+> reachable capability, and this design needs none. The opt-in/out UX is
+> simply the OS's own notification permission prompt.
+>
+> **What's verified, and how:** the actual crypto (ECDH P-256 + HKDF-SHA256
+>
+> - AES-256-GCM, matching `runtime/src/push-encryption.ts`'s wire format
+>   exactly) was verified with real cross-language round-trips on **both**
+>   platforms — Node.js encrypting with the real server code, decrypting with
+>   the real Swift (`PushCrypto.swift`) and Java (`PushCrypto.java`) code,
+>   using only the recipient's own stored private key, the same thing a real
+>   device does. This caught two real bugs before they shipped: iOS's
+>   `P256.KeyAgreement.PublicKey.rawRepresentation` is CryptoKit's own 64-byte
+>   encoding with no `0x04` prefix, not the 65-byte SEC1 point the wire format
+>   needs (`.x963Representation` is correct); Java's `Cipher` AES/GCM API
+>   expects `ciphertext ‖ tag` (tag last), the opposite byte order from the
+>   wire format's `tag ‖ ciphertext`, so Android's decrypt silently produced
+>   "Tag mismatch" until the bytes were explicitly reordered. Both platforms'
+>   full projects build for real: iOS via `xcodebuild` (Simulator, automatic
+>   local signing — including a genuine new Xcode target for the Notification
+>   Service Extension, created with the `xcodeproj` Ruby gem rather than
+>   hand-edited, not just written and assumed to link); Android via
+>   `./gradlew :app:assembleDebug` with no `google-services.json` present,
+>   confirming the conditional Firebase plugin application
+>   (`android/app/build.gradle`, Capacitor's own scaffolded pattern) correctly
+>   gates real project config without breaking the build.
+>
+> **What's not verified, and can't be without real credentials/hardware:**
+> Keychain-group entitlement sharing between the iOS app and its extension
+> at runtime (confirmed the entitlements _file content_ is correct, but
+> `codesign` strips `keychain-access-groups`/`aps-environment` under
+> Simulator-only ad-hoc signing with no Apple Developer Team configured — a
+> tooling limit, not a code defect); real APNs/FCM delivery end-to-end
+> (needs `sovereignfs`'s actual push credentials, provisioned server-side —
+> see sovereign task 4.7's own leg 2); a real Firebase project's
+> `google-services.json`. Revocation on sign-out is a known, documented
+> gap — see `PushRegistration.swift`/`.java`'s own doc comments — a stale
+> token self-heals via the relay's `invalid_token` pruning instead
+> (sovereign task 4.7 leg 3, already shipped).
 
-**Deliverables:**
+**Goal (pre-RFC-0087 sketch — superseded, see above):** Add native push
+notification support so users receive alerts when the app is not open.
+
+**Deliverables (as originally sketched — superseded):**
 
 - Capacitor push notifications integration for APNs and FCM.
 - Native push registration/revocation routed through `sdk.device.*` /
@@ -208,7 +264,7 @@ RFC 0016 (Web Push) — both owned centrally.
 > `:app:assembleDebug` succeeds, and the resulting APK installs and launches
 > cleanly on the `sovereign_mobile_test` emulator (AVD, `emulator-5554`) —
 > no `FATAL`/`AndroidRuntime` crash in logcat, `Displayed
-> fs.sovereign.mobile/.MainActivity` confirmed, and a screenshot shows the
+fs.sovereign.mobile/.MainActivity` confirmed, and a screenshot shows the
 > WebView correctly rendering a real stored instance's sign-in page. A
 > pre-existing deprecation warning (`Context.VIBRATOR_SERVICE` in the
 > unrelated `hapticsImpact()` method) was traced via `javap` bytecode
