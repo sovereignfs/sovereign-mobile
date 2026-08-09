@@ -38,6 +38,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+        // sovereign:// deep links (ADR 0008) are handled here directly, not
+        // via @capacitor/app's JS-side appUrlOpen listener — that listener
+        // cannot reliably fire once the WebView has navigated away from the
+        // local page to a loaded instance's own origin. Everything else
+        // still goes through Capacitor's own proxy, unchanged.
+        if url.scheme == "sovereign" {
+            (window?.rootViewController as? MainViewController)?.loadDeepLink(url)
+            return true
+        }
         // Called when the app was launched with a url. Feel free to add additional processing here,
         // but if you want the App API to support tracking app url opens, make sure to keep this call
         return ApplicationDelegateProxy.shared.application(app, open: url, options: options)

@@ -30,6 +30,7 @@ this phase starts.
 | ----- | ------------------------------------------------------------ | ------ | -------------------------------------------------------------------------------- |
 | 0.1.1 | Capacitor shell scaffold                                     | ⏳     | [20.1](docs/epics/shell.md#-201--capacitor-shell-scaffold)                       |
 | 0.1.2 | Store release setup and privacy declarations (iOS + Android) | 📋     | [20.4](docs/epics/release.md#-204--store-release-setup-and-privacy-declarations) |
+| 0.1.3 | `sovereign://` deep link scheme                              | ✅     | [20.14](docs/epics/shell.md#-2014--sovereign-deep-link-scheme)                   |
 
 **Prerequisites, owned in the `sovereign` monorepo, gate this phase but are
 not this repo's own work:** the WKWebView offline spike (task 20.10), the
@@ -102,9 +103,10 @@ this repo's first shipped version:
 
 ## Changelog
 
-| Version | Date       | Change                                                                                                           |
-| ------- | ---------- | ---------------------------------------------------------------------------------------------------------------- |
-| 0.1     | 2026-07-31 | Initial roadmap                                                                                                  |
-| 0.2     | 2026-08-03 | Phase 2 (20.3, bridge adapter) done; 20.8 (haptics) closed as subsumed by 20.3                                   |
-| 0.3     | 2026-08-08 | 20.6 (native photo picker / camera capture) done                                                                 |
-| 0.4     | 2026-08-09 | 20.7 (biometric auth capability) done — iOS and Android build/launch-verified (JDK 21 installed this session) |
+| Version | Date       | Change                                                                                                                                                                                                              |
+| ------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1     | 2026-07-31 | Initial roadmap                                                                                                                                                                                                     |
+| 0.2     | 2026-08-03 | Phase 2 (20.3, bridge adapter) done; 20.8 (haptics) closed as subsumed by 20.3                                                                                                                                      |
+| 0.3     | 2026-08-08 | 20.6 (native photo picker / camera capture) done                                                                                                                                                                    |
+| 0.4     | 2026-08-09 | 20.7 (biometric auth capability) done — iOS and Android build/launch-verified (JDK 21 installed this session)                                                                                                       |
+| 0.5     | 2026-08-09 | 20.14 (`sovereign://` deep link scheme) done — two real cross-platform bugs found and fixed along the way (iOS WKUserScript aliasing, Android Chromium URL-authority parsing); see docs/epics/shell.md and ADR 0008 |
