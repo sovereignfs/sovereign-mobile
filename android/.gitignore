@@ -61,8 +61,12 @@ captures/
 .externalNativeBuild
 .cxx/
 
-# Google Services (e.g. APIs or Firebase)
-# google-services.json
+# Google Services (e.g. APIs or Firebase). Native push (RFC 0087, workstream
+# 0005 leg 4) needs a real Firebase project's config here to actually
+# deliver — see android/app/build.gradle's conditional google-services
+# plugin application. Never commit a real one (contains a project-specific
+# API key); app/build.gradle's build simply skips FCM wiring when absent.
+google-services.json
 
 # Freeline
 freeline.py

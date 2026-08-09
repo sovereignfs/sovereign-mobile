@@ -52,6 +52,13 @@
 	     Sovereign session grant. -->
 	<key>NSFaceIDUsageDescription</key>
 	<string>Sovereign uses Face ID only to confirm it's you for actions you choose to protect this way.</string>
+	<!-- Native push (RFC 0087, workstream 0005 leg 4): required for the OS
+	     to wake the Notification Service Extension to decrypt an incoming
+	     push before displaying it — see NotificationService.swift. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

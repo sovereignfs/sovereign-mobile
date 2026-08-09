@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Must be identical to App.entitlements' entry — this is what actually
+	     grants this extension read access to the Keychain item
+	     PushRegistration.swift (main app target) stores. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)fs.sovereign.mobile.shared</string>
+	</array>
+</dict>
+</plist>

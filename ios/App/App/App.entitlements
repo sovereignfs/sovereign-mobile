@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Native push (RFC 0087, workstream 0005 leg 4). "development" here;
+	     Release builds must use "production" — see docs/adrs for the
+	     eventual release-config split, not yet built since this repo has
+	     no signing team configured to test against APNs production. -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<!-- Shared with the PushNotificationService extension target (its own
+	     .entitlements file declares the identical group) so both can read
+	     the same Keychain-stored push encryption private key —
+	     PushRegistration.swift generates/stores it, NotificationService.swift
+	     reads it to decrypt. $(AppIdentifierPrefix) resolves to the signing
+	     team's prefix at build time; both targets must be signed by the same
+	     team for this to actually grant shared access. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)fs.sovereign.mobile.shared</string>
+	</array>
+</dict>
+</plist>

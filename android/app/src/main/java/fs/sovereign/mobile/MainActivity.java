@@ -142,6 +142,15 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        // RFC 0087, workstream 0005 leg 4 — cheap and idempotent; see
+        // PushRegistration.java's own doc comment for why this is entirely
+        // native with no page-JS involvement.
+        PushRegistration.attemptRegistrationIfNeeded(this, notificationPermissionLauncher);
+    }
+
+    @Override
     protected void load() {
         super.load();
         bridge.setWebViewClient(new NavigationPolicyWebViewClient(bridge, this));
