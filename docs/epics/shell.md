@@ -130,7 +130,7 @@ Emulator:**
   — **confirmed working on both platforms, including the cold-relaunch
   case, as of 2026-08-06.** This entry went through three revisions in one
   session — recorded here in full because the middle revisions are a
-  useful record of what *didn't* work and why, not just noise:
+  useful record of what _didn't_ work and why, not just noise:
   1. First revision (based on user-initiated-navigation testing only)
      declared this fully resolved on Android. **Wrong** — it never tested
      the cold-relaunch path.
@@ -161,8 +161,8 @@ Emulator:**
      three independent clean installs, all succeeding on the first press,
      with no regression to the already-working switch-via-row-tap and
      back-from-that-state paths.
-  See [ADR 0006](../adrs/0006-history-based-instance-switch-affordance.md)'s
-  Consequences section for the full raw evidence trail.
+     See [ADR 0006](../adrs/0006-history-based-instance-switch-affordance.md)'s
+     Consequences section for the full raw evidence trail.
 - ✅ No Sovereign auth, role, or plugin behavior is duplicated in native
   code — true by construction; nothing in this scaffold touches auth (no
   credentials were entered into the loaded instance during testing — a
@@ -171,7 +171,7 @@ Emulator:**
   credentials into any field).
 - 🟡 Real **physical device** verification — **done on iOS (2026-08-06),
   still not done on Android.** Built, signed (`Apple Development:
-  kasunben@proton.me`, automatic signing via `-allowProvisioningUpdates`
+kasunben@proton.me`, automatic signing via `-allowProvisioningUpdates`
   once the account was added to Xcode and the resulting developer profile
   explicitly trusted on-device under Settings → General → VPN & Device
   Management), installed, and launched on a real, physically connected
@@ -197,11 +197,11 @@ Emulator:**
 **Implementation notes from this pass, for whoever picks this up next:**
 
 - **When driving Android back-navigation via `adb shell input keyevent
-  KEYCODE_BACK`, make sure no text field has keyboard focus first** — a
+KEYCODE_BACK`, make sure no text field has keyboard focus first** — a
   focused `EditText`/WebView input eats the first back-press to dismiss
   the IME (`GoogleInputMethodService` logs it), so a single scripted
   back-press right after typing looks like it did nothing. Relevant to the
-  now-fixed cold-relaunch bug's *first* ("inconclusive", 2026-08-02)
+  now-fixed cold-relaunch bug's _first_ ("inconclusive", 2026-08-02)
   diagnosis, but not the actual root cause of the bug fixed on 2026-08-06
   — see below and ADR 0006 for the full trail.
 - **Don't declare a platform-specific navigation/back-button finding
@@ -297,7 +297,7 @@ Emulator:**
   enough on its own, `xcodebuild` reported "No Account for Team" until
   this was done, and this step needs a human since it requires entering
   a password/2FA; (2) even with automatic signing (`CODE_SIGN_STYLE =
-  Automatic` in the project, no `DEVELOPMENT_TEAM` hardcoded), the build
+Automatic` in the project, no `DEVELOPMENT_TEAM` hardcoded), the build
   command still needs `-allowProvisioningUpdates` or it fails with "No
   profiles for '\<bundle id\>' were found" instead of generating one; (3)
   after install, the very first launch attempt via
@@ -309,16 +309,167 @@ Emulator:**
   anything signed with it will run. None of this is scriptable around;
   each of the three needs a human in the loop once. The working command
   sequence: `xcodebuild -project ios/App/App.xcodeproj -scheme App
-  -destination 'id=<device-udid>' -allowProvisioningUpdates build`, then
+-destination 'id=<device-udid>' -allowProvisioningUpdates build`, then
   `xcrun devicectl device install app --device <device-udid> <path-to-.app>`,
   then (after the on-device trust step) `xcrun devicectl device process
-  launch --device <device-udid> fs.sovereign.mobile`.
+launch --device <device-udid> fs.sovereign.mobile`.
 - **This agent has no way to inject touches or read the screen of a
   physical device**, unlike Simulator (`simctl`) or Emulator (`adb input`
   / `adb exec-out screencap`). Real-device UI verification is therefore a
   live back-and-forth: the agent drives build/install/launch, a human
   performs each tap/gesture on the actual hardware and reports what they
   saw, one step at a time.
+
+#### ✅ 20.14 — `sovereign://` deep link scheme
+
+> **Identified as a gap against `sovereign-desktop`, not originally
+> scoped.** A feature-parity audit comparing the two shells found desktop
+> had shipped `sovereign://` deep linking (its own epic task 17.3) while
+> this repo had no equivalent — no URL scheme registered on either
+> platform, no roadmap task tracking it. This closes that gap.
+>
+> **Architecture deliberately diverges from desktop's, and from the
+> obvious `@capacitor/app` approach — see
+> [ADR 0008](../adrs/0008-deep-link-native-handoff.md) for the full
+> reasoning.** `@capacitor/app`'s JS-side `addListener('appUrlOpen', ...)`
+> looked like the standard solution but cannot reliably fire once an
+> instance is loaded: `onboarding.ts`'s `loadInstance()` does a real
+> top-level `location.assign()` away from the local page (per
+> [ADR 0006](../adrs/0006-history-based-instance-switch-affordance.md)),
+> destroying whatever JS-level listener was registered from it. Both
+> platforms instead intercept the URL in native code and force the WebView
+> back to the local page with the raw URL attached as `?deeplink=`,
+> mirroring `sovereign-desktop`'s own `navigate_to_deep_link` handoff:
+> native code never resolves the link itself, only hands the raw URL to
+> `src/deep-link.ts`'s `resolveDeepLink` (a near-verbatim port of desktop's
+> own, same test suite ported forward) once the local page has reloaded.
+>
+> **Two genuine, previously-latent bugs were found and fixed while getting
+> this to actually work end-to-end — not implementation mistakes in this
+> task's own new code, but real gaps in existing mechanisms that nothing
+> before this task ever exercised:**
+>
+> 1. **iOS: `MainViewController.swift`'s `localModeScripts` "backup" was
+>    never actually independent of the WebView's live script storage.**
+>    `capacitorDidLoad()`'s `localModeScripts = webView.configuration
+.userContentController.userScripts` looked like a snapshot but wasn't
+>    — confirmed by instrumenting with `NSLog` and watching the count drop
+>    from 10 (captured correctly) to 1 (after `enterRemoteMode()`'s own
+>    `removeAllUserScripts()` + one `addUserScript()` call) to 0 (after
+>    `enterLocalMode()`'s _own_ `removeAllUserScripts()` call, moments
+>    before it tried to restore from the very array that call had just
+>    emptied). The observable symptom: reloading the local page after
+>    having shown a remote instance left `window.Capacitor.PluginHeaders`
+>    empty, so any `@capacitor/preferences` call threw `"Preferences"
+plugin is not implemented on ios` — silently stranding `boot()` on the
+>    static pre-boot placeholder forever, no visible error. This was
+>    invisible before this task because the only prior "return to local"
+>    path — the edge-swipe back gesture (ADR 0006) — resumes the page from
+>    WKWebView's back/forward cache rather than reloading it, so
+>    `window.Capacitor` was never actually torn down for that path to
+>    begin with. **Fixed** by reconstructing genuinely independent
+>    `WKUserScript` values (`source`/`injectionTime`/`isForMainFrameOnly`
+>    read individually, not the array reference held onto) —
+>    `MainViewController.swift`'s `capacitorDidLoad()`.
+> 2. **Android: `src/deep-link.ts`'s original `new URL(rawUrl).hostname`
+>    approach doesn't work in Chromium WebView at all, for any input.**
+>    Confirmed via the same on-device debug harness (a visible `<pre>`
+>    dump of the parsed URL's fields, since `adb logcat` redacts URLs by
+>    default): for a non-special scheme like `sovereign:`, this WebView
+>    build (Chromium 113) leaves `.hostname`/`.host` empty and folds the
+>    entire `//host/path` into `.pathname` instead — a genuine
+>    engine-level interop gap in non-special-scheme authority parsing
+>    (WebKit on iOS parses the identical string correctly). **Fixed** by
+>    parsing the scheme/host/path directly from the string
+>    (`src/deep-link.ts`) rather than trusting `URL`'s authority
+>    recognition for anything but the _stored_ instance URLs, which are
+>    ordinary `https://` URLs and parse identically everywhere — this also
+>    made the existing Vitest suite a false positive for this exact bug,
+>    since Node's `URL` implementation parses `sovereign://` authorities
+>    correctly and had no way to catch a real-WebView-only divergence.
+>
+> **Verification, both platforms, on real Simulator/Emulator runs, both
+> bugs caught and fixed via genuine device-attached debugging (`NSLog` +
+> `log stream` on iOS; `adb logcat` on Android — not assumed from reading
+> code):**
+>
+> - ✅ iOS Simulator (iPhone 17 Pro): both a known-host deep link
+>   (`sovereign://sovereign.openfs.io/plugins/console`, fired while the
+>   local onboarding page was showing) and an unknown-host one
+>   (`sovereign://not-added.example/plugins/console`, fired while a
+>   _remote_ instance was already loaded — the harder, bug-triggering
+>   case) resolved correctly: the known case navigated straight to the
+>   real instance (redirected to its own sign-in page, unauthenticated, as
+>   expected); the unknown case rendered onboarding pre-filled with
+>   `https://not-added.example`, existing stored instances still listed.
+> - ✅ Android Emulator (`sovereign_mobile_test` AVD): the identical two
+>   cases, fired via `adb shell am start -a android.intent.action.VIEW -d
+"sovereign://..."` against an already-running process (confirmed
+>   routed through `onNewIntent`, not a fresh process, via `singleTask`
+>   launch mode) — same outcomes, `adb logcat` confirmed clean
+>   `Preferences` plugin round-trips with no errors on both paths.
+> - ✅ `pnpm test` — 24/24 pass (9 deep-link tests, including one added for
+>   case-insensitive scheme/host matching, a real behavior change from the
+>   Android-driven rewrite).
+> - ✅ `pnpm typecheck` / `pnpm lint` / `pnpm format:check` — clean.
+> - ❌ **Not verified**: a real tap on a `sovereign://` link from another
+>   app (email, notes, browser) rather than `open_url`/`am start` — same
+>   category as every other native-trigger gap in this repo (no way to
+>   simulate a genuine cross-app tap in Simulator/Emulator); the OS-level
+>   "Open in Sovereign?" confirmation dialog on iOS did appear correctly
+>   when triggered this way, which is the strongest available signal short
+>   of that.
+> - Real physical-device verification not attempted this session (no
+>   physical device available) — same gap as task 20.1's own Android
+>   entry above.
+
+**Goal:** Register a `sovereign://` URL scheme so links in emails, browsers,
+and other apps open this app and navigate to the correct instance and path,
+matching `sovereign-desktop`'s existing epic task 17.3.
+
+**Deliverables:**
+
+- `src/deep-link.ts` — `resolveDeepLink(rawUrl, instances)`: parses
+  `sovereign://<host>/<path>` directly from the string (not via `URL`
+  authority parsing — see bug #2 above), matches `host` against stored
+  instances by hostname, returns a known/unknown/`null` result. Ported
+  from `sovereign-desktop`'s own module and test suite.
+- `src/main.ts` — `handleDeepLink()`, checked via `?deeplink=` before the
+  stored-active-instance shortcut in `boot()`. A known host: `setActiveUrl`
+  then `location.assign()` (not `.replace()` — matches ADR 0006). An
+  unknown host: `renderOnboarding()` pre-filled.
+- `src/onboarding.ts` — new `OnboardingOptions` (`prefillUrl`,
+  `pendingPath`), ported from `sovereign-desktop`'s own `onboarding.ts`.
+- **iOS**: `Info.plist`'s `CFBundleURLTypes` registers the scheme.
+  `AppDelegate.swift`'s `application(_:open:options:)` intercepts
+  `sovereign://` URLs directly (bypassing Capacitor's own proxy for this
+  one case) and calls `MainViewController.loadDeepLink(_:)`, which
+  `webView.load()`s `capacitor://localhost/?deeplink=<url>`. Also fixes
+  bug #1 above in `capacitorDidLoad()`.
+- **Android**: `AndroidManifest.xml`'s new `<intent-filter>` (alongside the
+  existing `MAIN`/`LAUNCHER` one) registers the scheme.
+  `MainActivity.java`'s `handleDeepLinkIntent()`, called from both `load()`
+  (cold launch) and `onNewIntent()` (warm launch, routed here by the
+  existing `singleTask` launch mode), calls
+  `webView.loadUrl(LOCAL_ORIGIN + "?deeplink=" + Uri.encode(...))`.
+- [ADR 0008](../adrs/0008-deep-link-native-handoff.md) — the native-handoff
+  design decision and both bugs' root-cause writeups.
+- `src/__tests__/deep-link.test.ts` — 9 tests, ported from desktop's suite
+  plus one new case-insensitivity test.
+
+**SRS reference:** §3.12 (mobile), §3.19 (desktop equivalent, same
+requirement)
+
+**Review checklist:**
+
+- Opening `sovereign://<known-host>/<path>` navigates directly to that
+  instance's matching path
+- Opening `sovereign://<unknown-host>/<path>` shows the add-instance
+  prompt pre-filled with that host, and resumes to `<path>` once added
+- Works both from a cold launch and while the app is already running,
+  including while a remote instance is currently loaded (the case that
+  exposed both bugs above)
+- `pnpm test` passes, including `resolveDeepLink`'s full suite
 
 ## Risks
 

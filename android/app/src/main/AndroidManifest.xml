@@ -18,6 +18,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Deep links (ADR 0008): registers the sovereign:// scheme.
+                 android:launchMode="singleTask" above is what routes a
+                 repeat tap here (onNewIntent) instead of spawning a second
+                 Activity instance. Resolved in MainActivity.java's
+                 handleDeepLinkIntent. -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sovereign" />
+            </intent-filter>
         </activity>
 
         <provider

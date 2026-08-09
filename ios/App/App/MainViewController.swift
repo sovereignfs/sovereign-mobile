@@ -2,8 +2,8 @@ import Capacitor
 import UIKit
 import WebKit
 
-/// Three responsibilities, all documented as this repo's own ADRs since
-/// none has a sovereign-desktop precedent that transfers as-is:
+/// Four responsibilities, all documented as this repo's own ADRs since none
+/// has a sovereign-desktop precedent that transfers as-is:
 ///
 /// 1. Enables WKWebView's edge-swipe back/forward gesture. Combined with
 ///    `onboarding.ts` using `location.assign` (not `.replace`) when loading
@@ -15,6 +15,9 @@ import WebKit
 /// 3. Swaps the WebView's `WKUserContentController` script/handler set at
 ///    the local↔remote navigation boundary (RFC 0083, workstream 0003 leg
 ///    4) — see "Bridge isolation" below.
+/// 4. Forces the WebView back to the local page on a `sovereign://` deep
+///    link, regardless of what's currently loaded — see `loadDeepLink(_:)`
+///    below and docs/adrs/0008-deep-link-native-handoff.md.
 ///
 /// Capacitor 8's `CAPBridgeViewController` does **not** conform to
 /// `WKNavigationDelegate` itself — it installs a separate, concrete
@@ -71,7 +74,29 @@ class MainViewController: CAPBridgeViewController {
         webView?.allowsBackForwardNavigationGestures = true
         originalNavigationDelegate = webView?.navigationDelegate as? WebViewDelegationHandler
         webView?.navigationDelegate = self
-        localModeScripts = webView?.configuration.userContentController.userScripts ?? []
+        // `WKUserContentController.userScripts` does not return an
+        // independent snapshot — confirmed empirically (a real bug, not a
+        // hypothesis): capturing it directly here left `localModeScripts`
+        // *aliased* to the controller's own live storage, so
+        // `enterRemoteMode()`'s later `removeAllUserScripts()` calls
+        // retroactively emptied this "backup" too, silently corrupting it
+        // before `enterLocalMode()` ever got a chance to restore it (traced
+        // via NSLog counts: 10 scripts captured here, 1 left by the time
+        // `enterLocalMode()` started — matching `enterRemoteMode()`'s own
+        // script count exactly — then 0 by the time the restore loop ran,
+        // matching `enterLocalMode()`'s own `removeAllUserScripts()` call).
+        // This was invisible before ADR 0008's deep-link work: the only
+        // previous "return to local" path (WKWebView's back gesture, ADR
+        // 0006) restores the page from bfcache rather than re-injecting
+        // scripts at all, so a corrupted backup array never mattered — bfcache
+        // resumes a JS realm whose `window.Capacitor` was never torn down in
+        // the first place. A forced top-level reload (this file's
+        // `loadDeepLink(_:)`) has no such luck. Reconstructing new
+        // `WKUserScript` values (an immutable value type) into a genuinely
+        // independent array breaks the aliasing.
+        localModeScripts = (webView?.configuration.userContentController.userScripts ?? []).map {
+            WKUserScript(source: $0.source, injectionTime: $0.injectionTime, forMainFrameOnly: $0.isForMainFrameOnly)
+        }
         // camera.photo (task 20.6) presents PHPickerViewController/
         // UIImagePickerController modally, so BridgeMessageHandler needs a
         // presenter — set here rather than at the property's declaration
@@ -236,6 +261,26 @@ class MainViewController: CAPBridgeViewController {
               });
             })();
             """
+    }
+
+    // MARK: - Deep links (ADR 0008)
+
+    /// Forces the WebView to the local bundled page with `raw` attached as
+    /// `?deeplink=`, regardless of what the WebView currently shows —
+    /// called from `AppDelegate.swift`'s `application(_:open:options:)` on
+    /// both cold launch and while already running. Never resolves the URL
+    /// itself; `src/deep-link.ts`'s `resolveDeepLink` (invoked from
+    /// `main.ts`'s `boot()`) does that once the local page has loaded, the
+    /// same handoff `sovereign-desktop`'s Rust side uses. See ADR 0008 for
+    /// why this can't be a plain `@capacitor/app` JS listener.
+    func loadDeepLink(_ raw: URL) {
+        guard
+            let encoded = raw.absoluteString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+            let target = URL(string: "capacitor://localhost/?deeplink=\(encoded)")
+        else {
+            return
+        }
+        webView?.load(URLRequest(url: target))
     }
 
     // MARK: - Message forwarding for everything but decidePolicyFor

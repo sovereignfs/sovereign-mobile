@@ -1,5 +1,6 @@
 package fs.sovereign.mobile;
 
+import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -17,7 +18,9 @@ import java.util.function.Consumer;
 
 /**
  * Installs NavigationPolicyWebViewClient once the bridge has finished
- * loading — see docs/adrs/0007-navigation-policy-enforcement.md.
+ * loading — see docs/adrs/0007-navigation-policy-enforcement.md. Also
+ * handles sovereign:// deep links natively (see {@link #handleDeepLinkIntent}
+ * below) — docs/adrs/0008-deep-link-native-handoff.md.
  *
  * Also owns the {@code POST_NOTIFICATIONS} runtime-permission launcher for
  * {@code notifications.native} (RFC 0083, workstream 0003 leg 4) —
@@ -142,6 +145,49 @@ public class MainActivity extends BridgeActivity {
     protected void load() {
         super.load();
         bridge.setWebViewClient(new NavigationPolicyWebViewClient(bridge, this));
+        // Cold launch: the launching Intent (if any) is available via
+        // getIntent() from onCreate() onward. onNewIntent (below) is never
+        // called for this first launch, so this is the only place a
+        // cold-launch deep link is seen. See ADR 0008.
+        handleDeepLinkIntent(getIntent());
+    }
+
+    /**
+     * Warm launch: the app is already running (singleTask launchMode, set
+     * on this Activity in AndroidManifest.xml, is what routes a repeat
+     * sovereign:// tap here instead of spawning a second Activity
+     * instance) and receives a new Intent directly. See ADR 0008.
+     */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleDeepLinkIntent(intent);
+    }
+
+    /**
+     * Forces the WebView to the local origin with the raw deep link URL
+     * attached as {@code ?deeplink=}, regardless of what the WebView
+     * currently shows — the same pattern {@link #dispatchKeyEvent} already
+     * established for the back-button/manage case below, reused rather
+     * than inventing a second technique. Never resolves the URL itself;
+     * {@code src/deep-link.ts}'s {@code resolveDeepLink} (invoked from
+     * {@code main.ts}'s {@code boot()}) does that once the local page has
+     * loaded. See ADR 0008 for why this can't be a plain
+     * {@code @capacitor/app} JS listener.
+     */
+    private void handleDeepLinkIntent(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) {
+            return;
+        }
+        Uri data = intent.getData();
+        if (data == null || !"sovereign".equals(data.getScheme())) {
+            return;
+        }
+        WebView webView = bridge.getWebView();
+        if (webView != null) {
+            webView.loadUrl(LOCAL_ORIGIN + "?deeplink=" + Uri.encode(data.toString()));
+        }
     }
 
     private FrameLayout launchOverlay;

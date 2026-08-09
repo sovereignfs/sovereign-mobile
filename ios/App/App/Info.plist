@@ -24,6 +24,21 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- Deep links (ADR 0008): registers the sovereign:// scheme so tapping
+	     a sovereign://<instance-host>/<path> link opens this app. Resolved
+	     in AppDelegate.swift's application(_:open:options:) — see
+	     MainViewController.swift's loadDeepLink(_:). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>fs.sovereign.mobile</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>sovereign</string>
+			</array>
+		</dict>
+	</array>
 	<!-- camera.photo (task 20.6): only the camera source needs a usage
 	     string. The library source goes through PHPickerViewController,
 	     which runs out-of-process and needs no NSPhotoLibraryUsageDescription

@@ -27,22 +27,56 @@
  *    bouncing the user straight back to the instance they just tried to
  *    leave. The Navigation Timing API's `type` distinguishes this
  *    ('back_forward') from a genuine cold launch ('navigate'/'reload').
+ *
+ * A `sovereign://` deep link arrives here too, as `?deeplink=<raw-url>` —
+ * neither platform's native code resolves it itself, only ever forces the
+ * WebView back to this local page with the raw URL attached, on cold launch
+ * (AppDelegate.swift's `application(_:open:options:)` /
+ * MainActivity.java's `handleDeepLinkIntent` reading the launch `Intent`)
+ * and while already running (the same native entry points, since neither
+ * platform's WebView reliably keeps a JS-level listener alive once
+ * `location.assign()` has navigated away to a remote instance's own origin
+ * — see docs/adrs/0008-deep-link-native-handoff.md). Checked before the
+ * stored-active-instance shortcut below so a deep link always wins over
+ * just reopening whatever was last active.
  */
-import { getActiveUrl } from './store';
+import { getActiveUrl, listInstances, setActiveUrl } from './store';
 import { renderOnboarding } from './onboarding';
+import { resolveDeepLink } from './deep-link';
 
 const MANAGE_PARAM = 'manage';
+const DEEPLINK_PARAM = 'deeplink';
 
 function isBackForwardNavigation(): boolean {
   const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
   return entry?.type === 'back_forward';
 }
 
+async function handleDeepLink(rawUrl: string, root: HTMLElement): Promise<boolean> {
+  const resolved = resolveDeepLink(rawUrl, await listInstances());
+  if (resolved === null) return false;
+
+  if ('origin' in resolved) {
+    await setActiveUrl(resolved.origin);
+    window.location.assign(resolved.origin + resolved.path);
+  } else {
+    await renderOnboarding(root, {
+      prefillUrl: `https://${resolved.unknownHost}`,
+      pendingPath: resolved.path,
+    });
+  }
+  return true;
+}
+
 async function boot(): Promise<void> {
   const root = document.getElementById('app');
   if (!root) return;
 
-  const manage = new URLSearchParams(window.location.search).has(MANAGE_PARAM);
+  const params = new URLSearchParams(window.location.search);
+  const deepLink = params.get(DEEPLINK_PARAM);
+  if (deepLink !== null && (await handleDeepLink(deepLink, root))) return;
+
+  const manage = params.has(MANAGE_PARAM);
   const activeUrl = await getActiveUrl();
 
   if (activeUrl !== null && !manage && !isBackForwardNavigation()) {
