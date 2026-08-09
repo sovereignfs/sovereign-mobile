@@ -82,6 +82,13 @@ final class BridgeMessageListener implements WebViewCompat.WebMessageListener {
                     result -> activity.runOnUiThread(() -> respond(replyProxy, id, result))
                 );
                 break;
+            case "biometrics.confirm":
+                BridgeCapabilities.biometricsConfirm(
+                    activity,
+                    payload,
+                    result -> activity.runOnUiThread(() -> respond(replyProxy, id, result))
+                );
+                break;
             default:
                 respond(replyProxy, id, unavailable(capability));
         }

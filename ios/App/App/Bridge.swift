@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import LocalAuthentication
 import PhotosUI
 import UIKit
 import UserNotifications
@@ -59,6 +60,12 @@ final class BridgeMessageHandler: NSObject, WKScriptMessageHandler {
                     self.respond(webView, id: id, result: result)
                 }
             }
+        case "biometrics.confirm":
+            BridgeCapabilities.biometricsConfirm(payload: payload) { result in
+                DispatchQueue.main.async {
+                    self.respond(webView, id: id, result: result)
+                }
+            }
         default:
             respond(webView, id: id, result: ["status": "unavailable", "capability": capability])
         }
@@ -79,10 +86,11 @@ final class BridgeMessageHandler: NSObject, WKScriptMessageHandler {
 /// plumbing above — mirrors `sovereign-desktop`'s `src-tauri/src/bridge.rs`
 /// splitting `bridge_invoke`'s dispatch from `notify()`.
 ///
-/// `notifications.native` and `camera.photo`'s `"camera"` source are the
-/// capabilities with real permission handling (`haptics.impact` and
-/// `camera.photo`'s `"library"` source need none, matching the desktop
-/// transport and RFC 0083 §7). `getPermission()`/`requestPermission()`
+/// `notifications.native`, `camera.photo`'s `"camera"` source, and
+/// `biometrics.confirm` are the capabilities with real permission/enrollment
+/// handling (`haptics.impact` and `camera.photo`'s `"library"` source need
+/// none, matching the desktop transport and RFC 0083 §7).
+/// `getPermission()`/`requestPermission()`
 /// (`packages/sdk/src/device-client.ts` in the monorepo) report `'granted'`
 /// unconditionally on this transport — there is no separate permission-query
 /// action here either, for the same reason as desktop: the OS gates the
@@ -225,6 +233,51 @@ enum BridgeCapabilities {
         activeCoordinator = coordinator
         picker.delegate = coordinator
         presenter.present(picker, animated: true)
+    }
+
+    /// `biometrics.confirm` (task 20.7) — Face ID / Touch ID via
+    /// `LocalAuthentication`. A **local presence confirmation only, never a
+    /// session or platform-auth grant** — see
+    /// docs/adrs/0003-cookie-in-webview-auth.md; this never touches
+    /// Sovereign's own auth state. `canEvaluatePolicy` first distinguishes
+    /// "no biometrics enrolled/available on this device" (`unavailable`, a
+    /// capability-level fact) from an actual prompt outcome
+    /// (`ok`/`denied`/`dismissed`) — matching `camera.photo`'s "no camera
+    /// hardware" vs. "permission declined" split.
+    static func biometricsConfirm(payload: [String: Any], completion: @escaping ([String: Any]) -> Void) {
+        let context = LAContext()
+        var evaluationError: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &evaluationError) else {
+            completion(["status": "unavailable", "capability": "biometrics.confirm"])
+            return
+        }
+
+        let reason = (payload["reason"] as? String) ?? "Confirm it's you"
+        context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { success, error in
+            DispatchQueue.main.async {
+                if success {
+                    completion(["status": "ok", "value": NSNull()])
+                    return
+                }
+                guard let laError = error as? LAError else {
+                    completion(["status": "failed", "error": error?.localizedDescription ?? "biometric evaluation failed"])
+                    return
+                }
+                switch laError.code {
+                case .userCancel, .appCancel, .systemCancel, .userFallback:
+                    completion(["status": "dismissed"])
+                case .authenticationFailed:
+                    completion(["status": "denied"])
+                case .biometryNotAvailable, .biometryNotEnrolled, .biometryLockout:
+                    // Lockout (too many failed attempts) is device-transient, not
+                    // this specific attempt being declined — closer to "the
+                    // capability isn't usable right now" than "denied".
+                    completion(["status": "unavailable", "capability": "biometrics.confirm"])
+                default:
+                    completion(["status": "failed", "error": laError.localizedDescription])
+                }
+            }
+        }
     }
 }
 
