@@ -59,7 +59,7 @@ once Phase 2 ships, as product need identifies them.
 | ----- | -------------------------------------- | ------ | ------------------------------------------------------------------------- |
 | 0.3.1 | Native push notifications (APNs/FCM)   | 📋     | [20.5](docs/epics/bridge.md#-205--native-push-notifications-apnsfcm)      |
 | 0.3.2 | Native photo picker and camera capture | ✅     | [20.6](docs/epics/bridge.md#-206--native-photo-picker-and-camera-capture) |
-| 0.3.3 | Biometric auth capability              | 📋     | [20.7](docs/epics/bridge.md#-207--biometric-auth-capability)              |
+| 0.3.3 | Biometric auth capability              | ✅     | [20.7](docs/epics/bridge.md#-207--biometric-auth-capability)              |
 | 0.3.4 | Haptics capability                     | ✅     | [20.8](docs/epics/bridge.md#-208--haptics-capability)                     |
 | 0.3.5 | Background capability planning         | 📋     | [20.9](docs/epics/bridge.md#-209--background-capability-planning)         |
 
@@ -102,8 +102,9 @@ this repo's first shipped version:
 
 ## Changelog
 
-| Version | Date       | Change                                                                         |
-| ------- | ---------- | ------------------------------------------------------------------------------ |
-| 0.1     | 2026-07-31 | Initial roadmap                                                                |
-| 0.2     | 2026-08-03 | Phase 2 (20.3, bridge adapter) done; 20.8 (haptics) closed as subsumed by 20.3 |
-| 0.3     | 2026-08-08 | 20.6 (native photo picker / camera capture) done                              |
+| Version | Date       | Change                                                                                                           |
+| ------- | ---------- | ---------------------------------------------------------------------------------------------------------------- |
+| 0.1     | 2026-07-31 | Initial roadmap                                                                                                  |
+| 0.2     | 2026-08-03 | Phase 2 (20.3, bridge adapter) done; 20.8 (haptics) closed as subsumed by 20.3                                   |
+| 0.3     | 2026-08-08 | 20.6 (native photo picker / camera capture) done                                                                 |
+| 0.4     | 2026-08-09 | 20.7 (biometric auth capability) done — iOS build-verified; Android unverified this session (JDK 21 unavailable) |

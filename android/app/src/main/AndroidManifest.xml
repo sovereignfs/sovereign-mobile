@@ -52,4 +52,11 @@
          READ_MEDIA_IMAGES / READ_EXTERNAL_STORAGE is deliberately absent
          here. -->
     <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- biometrics.confirm (task 20.7): USE_BIOMETRIC is a normal permission
+         (protection level "normal"), granted automatically at install time
+         — no runtime request needed, unlike CAMERA/POST_NOTIFICATIONS above.
+         BiometricPrompt itself checks enrollment/hardware availability at
+         call time; see BridgeCapabilities.biometricsConfirm. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 </manifest>

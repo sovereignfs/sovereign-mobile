@@ -12,11 +12,14 @@ import android.util.Base64;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
 import androidx.core.app.NotificationChannelCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.fragment.app.FragmentActivity;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -34,10 +37,11 @@ import org.json.JSONObject;
  * {@code Bridge.swift} splitting {@code BridgeMessageHandler} from {@code
  * BridgeCapabilities}.
  *
- * {@code notifications.native} and {@code camera.photo}'s {@code "camera"}
- * source are the capabilities with real permission handling ({@code
- * haptics.impact} and {@code camera.photo}'s {@code "library"} source need
- * none, matching both other transports and RFC 0083 §7).
+ * {@code notifications.native}, {@code camera.photo}'s {@code "camera"}
+ * source, and {@code biometrics.confirm} are the capabilities with real
+ * permission/enrollment handling ({@code haptics.impact} and {@code
+ * camera.photo}'s {@code "library"} source need none, matching both other
+ * transports and RFC 0083 §7).
  * {@code getPermission()}/{@code requestPermission()}
  * ({@code packages/sdk/src/device-client.ts} in the monorepo) report
  * {@code 'granted'} unconditionally on this transport — there is no separate
@@ -260,6 +264,81 @@ final class BridgeCapabilities {
         } catch (IOException | JSONException e) {
             return failed("could not read captured image");
         }
+    }
+
+    /**
+     * {@code biometrics.confirm} (task 20.7) — {@link BiometricPrompt}. A
+     * <strong>local presence confirmation only, never a session or
+     * platform-auth grant</strong> — see
+     * docs/adrs/0003-cookie-in-webview-auth.md; this never touches
+     * Sovereign's own auth state. {@link BiometricManager#canAuthenticate}
+     * first distinguishes "no biometrics enrolled/available on this device"
+     * ({@code unavailable}, a capability-level fact) from an actual prompt
+     * outcome ({@code ok}/{@code denied}/{@code dismissed}) — matching
+     * {@code camera.photo}'s "no camera hardware" vs. "permission declined"
+     * split. Unlike the camera/notification permission flows above, no
+     * {@code MainActivity} pending-callback field or pre-registered {@link
+     * ActivityResultLauncher} is needed: {@link BiometricPrompt} owns its
+     * own dialog and callback lifecycle once constructed against a {@link
+     * FragmentActivity}.
+     */
+    static void biometricsConfirm(FragmentActivity activity, JSONObject payload, Consumer<JSONObject> completion) {
+        BiometricManager biometricManager = BiometricManager.from(activity);
+        int canAuthenticate = biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG);
+        if (canAuthenticate != BiometricManager.BIOMETRIC_SUCCESS) {
+            completion.accept(unavailable("biometrics.confirm"));
+            return;
+        }
+
+        String reason = payload.optString("reason", "Confirm it's you");
+        BiometricPrompt.PromptInfo promptInfo = new BiometricPrompt.PromptInfo.Builder()
+            .setTitle(reason)
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+            .setNegativeButtonText("Cancel")
+            .build();
+
+        BiometricPrompt prompt = new BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(activity),
+            new BiometricPrompt.AuthenticationCallback() {
+                @Override
+                public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                    completion.accept(ok(JSONObject.NULL));
+                }
+
+                @Override
+                public void onAuthenticationError(int errorCode, CharSequence errString) {
+                    switch (errorCode) {
+                        case BiometricPrompt.ERROR_USER_CANCELED:
+                        case BiometricPrompt.ERROR_NEGATIVE_BUTTON:
+                        case BiometricPrompt.ERROR_CANCELED:
+                            completion.accept(dismissed());
+                            break;
+                        case BiometricPrompt.ERROR_LOCKOUT:
+                        case BiometricPrompt.ERROR_LOCKOUT_PERMANENT:
+                        case BiometricPrompt.ERROR_NO_BIOMETRICS:
+                        case BiometricPrompt.ERROR_HW_NOT_PRESENT:
+                        case BiometricPrompt.ERROR_HW_UNAVAILABLE:
+                        case BiometricPrompt.ERROR_NO_SPACE:
+                            // Device-transient/capability-level, not this specific
+                            // attempt being declined — matches canAuthenticate()'s
+                            // pre-check above, e.g. lockout after too many failures.
+                            completion.accept(unavailable("biometrics.confirm"));
+                            break;
+                        default:
+                            completion.accept(
+                                failed(errString != null ? errString.toString() : "biometric authentication error")
+                            );
+                    }
+                }
+
+                // onAuthenticationFailed() (a single non-matching attempt) is
+                // deliberately not overridden — the prompt stays open for retry,
+                // this is not a terminal outcome.
+            }
+        );
+
+        prompt.authenticate(promptInfo);
     }
 
     private static JSONObject ok(Object value) {

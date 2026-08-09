@@ -192,7 +192,29 @@ RFC 0016 (Web Push) — both owned centrally.
 
 ---
 
-#### 📋 20.7 — Biometric auth capability
+#### ✅ 20.7 — Biometric auth capability
+
+> **Verification is partial — recorded honestly, not glossed over.**
+> Verified: the monorepo SDK side (`sdk.device.biometrics.confirm()`) has 5
+> unit tests covering success/unavailable/denied/dismissed/consent-grant
+> paths, and this repo's iOS build (`xcodebuild` against
+> `App.xcodeproj`/scheme `App` for the simulator) succeeds cleanly with
+> `Bridge.swift`'s `biometricsConfirm` and `Info.plist`'s
+> `NSFaceIDUsageDescription` added. **Not verified:** an actual interactive
+> Face ID prompt triggered end-to-end in Simulator — there is no real
+> caller yet (this is new SDK surface; no shipped plugin calls
+> `sdk.device.biometrics.confirm()` yet), so there is nothing in the app
+> today that would trigger the prompt to click through. **Android could not
+> be build-verified at all this session** — this repo's `capacitor-android`
+> module requires JDK 21, and only JDK 17 was available; installing JDK 21
+> needs Homebrew, already documented as broken on that machine
+> ([ADR 0007](../adrs/0007-navigation-policy-enforcement.md)'s Android
+> section). The Java code was written carefully against the real
+> `androidx.biometric` 1.1.0 API (`BiometricManager`/`BiometricPrompt`
+> class and constant names double-checked, not guessed), but is unverified
+> by compilation or runtime in this session — flagged as a follow-up to
+> confirm on a machine with a working Android toolchain, same category as
+> ADR 0007's own "still not verified: Android real device" gap.
 
 **Goal:** Add Face ID / fingerprint capability through `sdk.device.*` for
 high-trust local confirmation flows — **without** replacing Sovereign

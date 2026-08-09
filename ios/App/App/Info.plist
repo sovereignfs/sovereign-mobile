@@ -30,6 +30,13 @@
 	     at all in iOS 14+ — see Bridge.swift's cameraPhoto doc comment. -->
 	<key>NSCameraUsageDescription</key>
 	<string>Sovereign uses the camera only when you choose to attach a photo you just took.</string>
+	<!-- biometrics.confirm (task 20.7): required for Face ID specifically —
+	     Touch ID needs no Info.plist string, but a device could have either,
+	     so this is always declared. See Bridge.swift's biometricsConfirm doc
+	     comment: this is a local presence confirmation only, never a
+	     Sovereign session grant. -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>Sovereign uses Face ID only to confirm it's you for actions you choose to protect this way.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
