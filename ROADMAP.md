@@ -107,4 +107,4 @@ this repo's first shipped version:
 | 0.1     | 2026-07-31 | Initial roadmap                                                                                                  |
 | 0.2     | 2026-08-03 | Phase 2 (20.3, bridge adapter) done; 20.8 (haptics) closed as subsumed by 20.3                                   |
 | 0.3     | 2026-08-08 | 20.6 (native photo picker / camera capture) done                                                                 |
-| 0.4     | 2026-08-09 | 20.7 (biometric auth capability) done — iOS build-verified; Android unverified this session (JDK 21 unavailable) |
+| 0.4     | 2026-08-09 | 20.7 (biometric auth capability) done — iOS and Android build/launch-verified (JDK 21 installed this session) |

@@ -10,8 +10,8 @@
 ⏳ In Progress — 20.3 done (adapter + haptics.impact + notifications.native,
 per [ADR 0004](../adrs/0004-shared-device-bridge-contract-with-desktop.md)'s
 "v1 ships the thin slice" framing, not split across separate tasks as this
-doc originally implied); 20.6 done (camera.photo); 20.5, 20.7–20.9 still
-📋 Planned
+doc originally implied); 20.6 done (camera.photo); 20.7 done (biometric
+auth); 20.5 and 20.9 still 📋 Planned
 
 ## Overview
 
@@ -200,21 +200,25 @@ RFC 0016 (Web Push) — both owned centrally.
 > paths, and this repo's iOS build (`xcodebuild` against
 > `App.xcodeproj`/scheme `App` for the simulator) succeeds cleanly with
 > `Bridge.swift`'s `biometricsConfirm` and `Info.plist`'s
-> `NSFaceIDUsageDescription` added. **Not verified:** an actual interactive
-> Face ID prompt triggered end-to-end in Simulator — there is no real
-> caller yet (this is new SDK surface; no shipped plugin calls
-> `sdk.device.biometrics.confirm()` yet), so there is nothing in the app
-> today that would trigger the prompt to click through. **Android could not
-> be build-verified at all this session** — this repo's `capacitor-android`
-> module requires JDK 21, and only JDK 17 was available; installing JDK 21
-> needs Homebrew, already documented as broken on that machine
-> ([ADR 0007](../adrs/0007-navigation-policy-enforcement.md)'s Android
-> section). The Java code was written carefully against the real
-> `androidx.biometric` 1.1.0 API (`BiometricManager`/`BiometricPrompt`
-> class and constant names double-checked, not guessed), but is unverified
-> by compilation or runtime in this session — flagged as a follow-up to
-> confirm on a machine with a working Android toolchain, same category as
-> ADR 0007's own "still not verified: Android real device" gap.
+> `NSFaceIDUsageDescription` added. Android is now also build- and
+> runtime-verified: after installing JDK 21 (the `capacitor-android`
+> module's minimum, unavailable at first pass — Homebrew is broken on this
+> machine per [ADR 0007](../adrs/0007-navigation-policy-enforcement.md)'s
+> Android section, so the JDK was installed directly from Eclipse Temurin),
+> `:app:assembleDebug` succeeds, and the resulting APK installs and launches
+> cleanly on the `sovereign_mobile_test` emulator (AVD, `emulator-5554`) —
+> no `FATAL`/`AndroidRuntime` crash in logcat, `Displayed
+> fs.sovereign.mobile/.MainActivity` confirmed, and a screenshot shows the
+> WebView correctly rendering a real stored instance's sign-in page. A
+> pre-existing deprecation warning (`Context.VIBRATOR_SERVICE` in the
+> unrelated `hapticsImpact()` method) was traced via `javap` bytecode
+> inspection and confirmed unrelated to this task's `BiometricManager`/
+> `BiometricPrompt` code, which introduces no new warnings. **Not verified,
+> on either platform:** an actual interactive Face ID / fingerprint prompt
+> triggered end-to-end — there is no real caller yet (this is new SDK
+> surface; no shipped plugin calls `sdk.device.biometrics.confirm()` yet),
+> so there is nothing in the app today that would trigger the prompt to
+> click through.
 
 **Goal:** Add Face ID / fingerprint capability through `sdk.device.*` for
 high-trust local confirmation flows — **without** replacing Sovereign
