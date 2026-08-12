@@ -114,9 +114,11 @@ Carried over from the `sovereign` monorepo and `sovereign-desktop`:
   this is a standing exception; confirm before skipping branch+PR on a new
   change.
 - **Commits** end with the Claude Code attribution trailer (model-agnostic):
-  `Co-Authored-By: Claude Code <noreply@anthropic.com>`. (This was gotten
-  wrong once, in this repo's first commit — see git history and
-  `CONTRIBUTING.md`'s note. Don't substitute a specific model name.)
+  `Co-Authored-By: Claude Code <noreply@anthropic.com>`. (This has been
+  gotten wrong four times so far — the first commit, plus `50dadd5`,
+  `5defa1c`, and `60d9a23` used a specific model name instead, and `4362034`
+  dropped the trailer entirely. Check the actual trailer before assuming
+  this is followed; don't substitute a specific model name.)
 - **PRs** target `main`, created as GitHub drafts first
   (`gh pr create --draft`); bodies end with
   `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
@@ -152,6 +154,15 @@ this ecosystem).
   [docs/epics/README.md](docs/epics/README.md#owned-elsewhere-referenced-here).
 - **When a task completes, mark it ✅ in both `ROADMAP.md` and the matching
   `docs/epics/<file>.md` heading, in the same PR.**
+- **A version bump gets its own `ROADMAP.md` Changelog row, in the same
+  commit as the bump.** The status-table ✅ and the Changelog row are two
+  separate edits to the same file — updating one without the other has
+  already happened once (`0.3.1`/task 20.5 flipped to ✅ with no matching
+  row) and, separately, left a task (20.6) that landed without any version
+  bump at all silently unaccounted for, which then shifted every later
+  Changelog row's version-to-task attribution by one. If a task doesn't
+  warrant its own version bump, still add a row with `—` in the Version
+  column rather than skipping it.
 - **Docs are part of the change.** A change to the bridge capability
   registry usage, the instance-validation logic, or a documented command
   means updating the matching doc in the same PR.
