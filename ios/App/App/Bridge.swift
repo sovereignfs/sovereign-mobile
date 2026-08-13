@@ -66,6 +66,10 @@ final class BridgeMessageHandler: NSObject, WKScriptMessageHandler {
                     self.respond(webView, id: id, result: result)
                 }
             }
+        case "secureStorage":
+            SecureStorage.handle(payload: payload) { result in
+                self.respond(webView, id: id, result: result)
+            }
         default:
             respond(webView, id: id, result: ["status": "unavailable", "capability": capability])
         }

@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		00F3D81A9E445ACEEC793E3F /* PushKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FD86DE325C52FBBB8C75F64 /* PushKeychain.swift */; };
+		7095D04BA99DFC7150ACD607 /* SecureStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03CC38A1286F271C5AB628C7 /* SecureStorage.swift */; };
 		0F84B5433B075EB84C387F1C /* PushKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FD86DE325C52FBBB8C75F64 /* PushKeychain.swift */; };
 		125860383BCE0A5F396F7B77 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A2042A0206B971700776462 /* MainViewController.swift */; };
 		1F22D522ACD3E46EE816D159 /* PushCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B197BE766D47599840192F2 /* PushCrypto.swift */; };
@@ -67,6 +68,7 @@
 		56568873D3D63D170D930DC2 /* PushRegistration.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PushRegistration.swift; sourceTree = "<group>"; };
 		5C59CD4BCFED2AA6B00ADA82 /* PushNotificationService.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = PushNotificationService.entitlements; sourceTree = "<group>"; };
 		5FD86DE325C52FBBB8C75F64 /* PushKeychain.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PushKeychain.swift; sourceTree = "<group>"; };
+		03CC38A1286F271C5AB628C7 /* SecureStorage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SecureStorage.swift; sourceTree = "<group>"; };
 		8F0CD0F8747801A086C5084F /* NotificationService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		901B6FC0EF6F5AAD5D1A08BB /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
@@ -132,6 +134,7 @@
 				0C7E53403C5063B48B5AB493 /* App.entitlements */,
 				5FD86DE325C52FBBB8C75F64 /* PushKeychain.swift */,
 				2B197BE766D47599840192F2 /* PushCrypto.swift */,
+				03CC38A1286F271C5AB628C7 /* SecureStorage.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -277,6 +280,7 @@
 				932179B07CA912DBC47A24F3 /* PushRegistration.swift in Sources */,
 				00F3D81A9E445ACEEC793E3F /* PushKeychain.swift in Sources */,
 				1F22D522ACD3E46EE816D159 /* PushCrypto.swift in Sources */,
+				7095D04BA99DFC7150ACD607 /* SecureStorage.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -444,7 +448,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.5.0;
+				MARKETING_VERSION = 0.6.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = fs.sovereign.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -467,7 +471,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.5.0;
+				MARKETING_VERSION = 0.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = fs.sovereign.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
@@ -486,7 +490,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PushNotificationService/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.5.0;
+				MARKETING_VERSION = 0.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = fs.sovereign.mobile.PushNotificationService;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -506,7 +510,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PushNotificationService/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.5.0;
+				MARKETING_VERSION = 0.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = fs.sovereign.mobile.PushNotificationService;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;

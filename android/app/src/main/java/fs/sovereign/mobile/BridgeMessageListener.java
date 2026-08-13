@@ -89,6 +89,13 @@ final class BridgeMessageListener implements WebViewCompat.WebMessageListener {
                     result -> activity.runOnUiThread(() -> respond(replyProxy, id, result))
                 );
                 break;
+            case "secureStorage":
+                SecureStorage.handle(
+                    activity,
+                    payload,
+                    result -> activity.runOnUiThread(() -> respond(replyProxy, id, result))
+                );
+                break;
             default:
                 respond(replyProxy, id, unavailable(capability));
         }
