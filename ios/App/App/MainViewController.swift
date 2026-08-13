@@ -241,7 +241,9 @@ class MainViewController: CAPBridgeViewController {
                   capabilities: [
                     { name: 'haptics.impact', version: 1 },
                     { name: 'notifications.native', version: 1 },
-                    { name: 'camera.photo', version: 1 }
+                    { name: 'camera.photo', version: 1 },
+                    { name: 'biometrics.confirm', version: 1 },
+                    { name: 'secureStorage', version: 1 }
                   ],
                   invoke: function (capability, payload) {
                     return new Promise(function (resolve) {

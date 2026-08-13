@@ -12,7 +12,10 @@ per [ADR 0004](../adrs/0004-shared-device-bridge-contract-with-desktop.md)'s
 "v1 ships the thin slice" framing, not split across separate tasks as this
 doc originally implied); 20.5 done (native push, environment-gated — real
 credentials/hardware verification still pending, see that task's own note);
-20.6 done (camera.photo); 20.7 done (biometric auth); 20.9 still 📋 Planned
+20.6 done (camera.photo); 20.7 done (biometric auth); 20.13 partial (secure
+storage — key custody built and build-verified on both platforms, the
+SQLCipher database itself not started, see that task's own note); 20.9
+still 📋 Planned
 
 ## Overview
 
@@ -359,6 +362,93 @@ schedules).
 - The design identifies data collection, retention, and revocation
   behavior.
 - Store-review risk is documented before implementation.
+
+---
+
+#### 🚧 20.13 — Encrypted secure-storage capability (sovereign RFC 0093 leg 4)
+
+> **Partial — key custody done, the SQLCipher database is not.** Verified:
+> both platforms build clean with the new `secureStorage` capability wired
+> in (iOS `xcodebuild` against `App.xcodeproj`/scheme `App` for the
+> simulator; Android `:app:assembleDebug`, JDK 21). Same honest gap as
+> 20.7: **not verified**, on either platform, is an actual interactive
+> biometric-or-passcode prompt triggered end-to-end — there is still no
+> real caller (no `device-only` plugin exists yet that calls
+> `sdk.device.secureStorage.*`), so nothing in the app today would trigger
+> the prompt to click through. **Not built at all**, and explicitly out of
+> this task's scope as implemented: the `@capacitor-community/sqlite` +
+> SQLCipher-encrypted database itself. `secureStorage` as shipped here is a
+> Keychain/Keystore-backed key-value store — its one real purpose per RFC
+> 0093 §2 is to hold the Device Storage Key (a small 256-bit value), gated
+> behind the OS's own biometric-or-passcode prompt. The actual encrypted
+> SQLite database `device-only` plugin data would live in is a separate,
+> substantial remaining piece — sovereign epic task 8.20 tracks it.
+>
+> **A pre-existing bug fixed along the way, unrelated to this task's own
+> scope:** `biometrics.confirm` (task 20.7) was dispatched in both
+> `Bridge.swift`/`BridgeMessageListener.java` but never actually advertised
+> in either platform's handshake `capabilities` array — a direct violation
+> of this epic's own stated rule ("the advertised list must reflect exactly
+> what this build implements"). `supports('biometrics.confirm')` would have
+> silently reported `false` even though the native shell already handled
+> it. Fixed in the same commit as adding `secureStorage` to that same
+> array, since both touch the identical two lines.
+
+**Goal:** durable, encrypted, device-auth-gated key-value storage through
+the bridge — the capability sovereign RFC 0093 §2 needs to hold the
+`device-only` tier's Device Storage Key, gated by a live biometric-or-
+device-passcode prompt rather than a JS-side flag an attacker with the
+storage file could bypass.
+
+**Deliverables:**
+
+- `SecureStorage.swift` (iOS) — one `.userPresence`-access-controlled
+  Keychain item per `pluginId::key` pair. `.userPresence`, not
+  `.biometryCurrentSet`/`.biometryAny` — sovereign RFC 0093 §5 explicitly
+  rejects biometric-only gating (locks out a user with a device passcode
+  but no enrolled Face ID/Touch ID). Reads prompt; writes do not (Keychain
+  item creation itself needs no authentication — only later access to its
+  value does).
+- `SecureStorage.java` (Android) — one Keystore-resident AES-256-GCM key
+  (`setUserAuthenticationRequired(true)` +
+  `AUTH_BIOMETRIC_STRONG | AUTH_DEVICE_CREDENTIAL` on API 30+, a positive
+  `setUserAuthenticationValidityDurationSeconds` below that — both accept
+  the lock-screen credential, never biometric alone), encrypting values
+  stored in ordinary `SharedPreferences`. Unlike iOS, both reads _and_
+  writes prompt here — a genuine platform difference stated in that file's
+  own doc comment, not glossed over: the Keystore enforces its
+  authentication window on both cipher directions, where Keychain access
+  control gates reads only.
+- Both platforms: no `BiometricPrompt.CryptoObject`/direct
+  `LAContext`-bound cipher — Android does not allow combining
+  `CryptoObject` with a device-credential-allowed prompt at all (an
+  undocumented-until-you-hit-it platform restriction), so both
+  implementations correlate the prompt and the key's usability window by
+  time instead, fixed for now at 5 minutes (matching
+  `packages/sdk/src/device-only-storage.ts`'s `DEFAULT_RE_LOCK_POLICY` in
+  the `sovereign` monorepo) rather than the user's actual, adjustable
+  re-lock preference — wiring that through is a stated follow-up on the
+  monorepo side (epic task 1.22's re-lock-enforcement scope), not
+  something this task's wire contract carries today.
+- `secureStorage` added to both platforms' handshake `capabilities` array,
+  alongside the `biometrics.confirm` fix noted above.
+
+**Dependencies:** Task 20.3 (bridge adapter); the monorepo-side permission
+and protocol semantics (`device:secureStorage`, `packages/sdk/src/device-client.ts`'s
+`secureStorage` surface) — already shipped there, per this epic's own rule
+that a new capability is a `sovereign` monorepo change first.
+
+**Review checklist:**
+
+- [x] Both platforms build clean with the new capability wired into
+      dispatch and handshake.
+- [x] Never biometric-only — both key-generation paths accept the device
+      lock-screen credential as well as biometrics, on every supported API
+      level.
+- [ ] An actual interactive prompt verified end-to-end — blocked on a real
+      caller existing; not a regression, matches 20.7's own shipped state.
+- [ ] `@capacitor-community/sqlite` + SQLCipher database — not started;
+      tracked under sovereign epic task 8.20.
 
 ## Beyond the current task list
 
