@@ -8,12 +8,13 @@
 
 /* Begin PBXBuildFile section */
 		00F3D81A9E445ACEEC793E3F /* PushKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FD86DE325C52FBBB8C75F64 /* PushKeychain.swift */; };
-		7095D04BA99DFC7150ACD607 /* SecureStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03CC38A1286F271C5AB628C7 /* SecureStorage.swift */; };
 		0F84B5433B075EB84C387F1C /* PushKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FD86DE325C52FBBB8C75F64 /* PushKeychain.swift */; };
 		125860383BCE0A5F396F7B77 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A2042A0206B971700776462 /* MainViewController.swift */; };
 		1F22D522ACD3E46EE816D159 /* PushCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B197BE766D47599840192F2 /* PushCrypto.swift */; };
+		2BCE31B45D1DCC281140907E /* SQLCipher in Frameworks */ = {isa = PBXBuildFile; productRef = 48514CC485692F6B9DF0C4B5 /* SQLCipher */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		42E196E9B31D7D3669038F10 /* PushNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D608BB10741A9947D4DE2C2F /* PushNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeaderOnCopy, ); }; };
+		42E50CAE3E173542D39D5300 /* SecureDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE343EE2BDD635FF0D85F233 /* SecureDatabase.swift */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		4D46CD211A66E90A79659C7F /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 901B6FC0EF6F5AAD5D1A08BB /* Foundation.framework */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
@@ -22,6 +23,7 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		7095D04BA99DFC7150ACD607 /* SecureStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03CC38A1286F271C5AB628C7 /* SecureStorage.swift */; };
 		840942CE70C5022976246F3D /* PushCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B197BE766D47599840192F2 /* PushCrypto.swift */; };
 		8BF8D29B17C4DD5C01625641 /* Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F04911949256CAA6C5B33F2D /* Bridge.swift */; };
 		932179B07CA912DBC47A24F3 /* PushRegistration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56568873D3D63D170D930DC2 /* PushRegistration.swift */; };
@@ -53,6 +55,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		03CC38A1286F271C5AB628C7 /* SecureStorage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SecureStorage.swift; sourceTree = "<group>"; };
 		0C7E53403C5063B48B5AB493 /* App.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		2B197BE766D47599840192F2 /* PushCrypto.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PushCrypto.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -68,12 +71,12 @@
 		56568873D3D63D170D930DC2 /* PushRegistration.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PushRegistration.swift; sourceTree = "<group>"; };
 		5C59CD4BCFED2AA6B00ADA82 /* PushNotificationService.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = PushNotificationService.entitlements; sourceTree = "<group>"; };
 		5FD86DE325C52FBBB8C75F64 /* PushKeychain.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PushKeychain.swift; sourceTree = "<group>"; };
-		03CC38A1286F271C5AB628C7 /* SecureStorage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SecureStorage.swift; sourceTree = "<group>"; };
 		8F0CD0F8747801A086C5084F /* NotificationService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		901B6FC0EF6F5AAD5D1A08BB /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		9A2042A0206B971700776462 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		D608BB10741A9947D4DE2C2F /* PushNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PushNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		DE343EE2BDD635FF0D85F233 /* SecureDatabase.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SecureDatabase.swift; sourceTree = "<group>"; };
 		F04911949256CAA6C5B33F2D /* Bridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bridge.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -83,6 +86,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */,
+				2BCE31B45D1DCC281140907E /* SQLCipher in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -135,6 +139,7 @@
 				5FD86DE325C52FBBB8C75F64 /* PushKeychain.swift */,
 				2B197BE766D47599840192F2 /* PushCrypto.swift */,
 				03CC38A1286F271C5AB628C7 /* SecureStorage.swift */,
+				DE343EE2BDD635FF0D85F233 /* SecureDatabase.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -186,6 +191,7 @@
 			name = App;
 			packageProductDependencies = (
 				4D22ABE82AF431CB00220026 /* CapApp-SPM */,
+				48514CC485692F6B9DF0C4B5 /* SQLCipher */,
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
@@ -235,6 +241,7 @@
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
 				D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */,
+				2D9BFA86F396A67962804516 /* XCRemoteSwiftPackageReference "SQLCipher.swift" */,
 			);
 			productRefGroup = 504EC3051FED79650016851F /* Products */;
 			projectDirPath = "";
@@ -281,6 +288,7 @@
 				00F3D81A9E445ACEEC793E3F /* PushKeychain.swift in Sources */,
 				1F22D522ACD3E46EE816D159 /* PushCrypto.swift in Sources */,
 				7095D04BA99DFC7150ACD607 /* SecureStorage.swift in Sources */,
+				42E50CAE3E173542D39D5300 /* SecureDatabase.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -442,13 +450,17 @@
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"SQLITE_HAS_CODEC=1",
+				);
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.6.0;
+				MARKETING_VERSION = 0.7.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = fs.sovereign.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -465,13 +477,17 @@
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"SQLITE_HAS_CODEC=1",
+				);
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.6.0;
+				MARKETING_VERSION = 0.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = fs.sovereign.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
@@ -490,7 +506,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PushNotificationService/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.6.0;
+				MARKETING_VERSION = 0.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = fs.sovereign.mobile.PushNotificationService;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -510,7 +526,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PushNotificationService/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 0.6.0;
+				MARKETING_VERSION = 0.7.0;
 				PRODUCT_BUNDLE_IDENTIFIER = fs.sovereign.mobile.PushNotificationService;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -560,7 +576,23 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		2D9BFA86F396A67962804516 /* XCRemoteSwiftPackageReference "SQLCipher.swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sqlcipher/SQLCipher.swift.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 4.10.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
+		48514CC485692F6B9DF0C4B5 /* SQLCipher */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2D9BFA86F396A67962804516 /* XCRemoteSwiftPackageReference "SQLCipher.swift" */;
+			productName = SQLCipher;
+		};
 		4D22ABE82AF431CB00220026 /* CapApp-SPM */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = D4C12C0A2AAA248700AAC8A2 /* XCLocalSwiftPackageReference "CapApp-SPM" */;

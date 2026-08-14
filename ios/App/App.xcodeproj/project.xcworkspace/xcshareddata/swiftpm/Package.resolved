@@ -1,5 +1,5 @@
 {
-  "originHash" : "c18f28d744f8a218b01e7164ddd2df8f1573d1bd9e8f123afeb11696b198257c",
+  "originHash" : "39f13d4f0d340ad943b10dcdc13e998f54602bce7c8202323bfa0b69d3daf3ee",
   "pins" : [
     {
       "identity" : "capacitor-swift-pm",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "9b9fb0af76b2b653f6e9b999f658adc132b9ab4c",
         "version" : "8.4.2"
+      }
+    },
+    {
+      "identity" : "sqlcipher.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sqlcipher/SQLCipher.swift.git",
+      "state" : {
+        "revision" : "205df55271aa1ba512a9bfe3fd1813bc9ac52a19",
+        "version" : "4.17.0"
       }
     }
   ],
