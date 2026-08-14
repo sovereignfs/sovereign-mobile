@@ -8,7 +8,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "0.6.0"
+        versionName "0.7.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -48,6 +48,16 @@ dependencies {
     // EC key (minSdkVersion 24 predates API 31's Keystore key-agreement
     // support).
     implementation "androidx.security:security-crypto:$androidxSecurityCryptoVersion"
+    // secureStorage's SQLCipher database (task 20.13, sovereign RFC 0093 §2).
+    // The same underlying native library @capacitor-community/sqlite itself
+    // depends on for Android — used directly here instead of that plugin,
+    // since its own JS-facing API is unreachable from the remote page under
+    // this shell's bridge-isolation model (window.Capacitor is stripped
+    // whenever the WebView shows remote content — see
+    // MainViewController.swift's equivalent doc comment on the iOS side for
+    // why the same is true there).
+    implementation "net.zetetic:sqlcipher-android:4.17.0@aar"
+    implementation "androidx.sqlite:sqlite:2.4.0"
     // firebase-messaging compiles and links unconditionally; it only
     // actually delivers messages once google-services.json exists and the
     // google-services plugin below applies real project config — see this

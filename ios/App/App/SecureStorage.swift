@@ -50,7 +50,12 @@ enum SecureStorage {
     /// `LAContext` instance is passed to a later Keychain query via
     /// `kSecUseAuthenticationContext` — this is what makes that true across
     /// calls, not device-wide state.
-    private static func activeContext() -> LAContext {
+    ///
+    /// Not `private` — `SecureDatabase.swift` shares this exact session
+    /// window so the Device Storage Key database and this file's own
+    /// Keychain items unlock/re-lock together as one session, rather than
+    /// each keeping an independently-timed copy of the same 300s policy.
+    static func activeContext() -> LAContext {
         if let context = sharedContext,
             let startedAt = contextStartedAt,
             Date().timeIntervalSince(startedAt) < reuseWindow
@@ -122,11 +127,17 @@ enum SecureStorage {
     /// same status the web transport's
     /// `isUserVerifyingPlatformAuthenticatorAvailable()` reports for the
     /// identical condition.
-    private static func canUseDeviceAuth() -> Bool {
+    ///
+    /// Not `private` — `SecureDatabase.swift` runs the identical check
+    /// before touching its own Keychain-held database key.
+    static func canUseDeviceAuth() -> Bool {
         LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
     }
 
-    private static func makeAccessControl() -> SecAccessControl? {
+    /// Not `private` — `SecureDatabase.swift` protects its database key
+    /// with the exact same access-control shape as every value this file
+    /// stores.
+    static func makeAccessControl() -> SecAccessControl? {
         SecAccessControlCreateWithFlags(
             nil,
             kSecAttrAccessibleWhenUnlockedThisDeviceOnly,

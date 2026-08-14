@@ -67,7 +67,7 @@ final class BridgeMessageHandler: NSObject, WKScriptMessageHandler {
                 }
             }
         case "secureStorage":
-            SecureStorage.handle(payload: payload) { result in
+            SecureDatabase.handle(payload: payload) { result in
                 self.respond(webView, id: id, result: result)
             }
         default:

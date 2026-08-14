@@ -81,8 +81,14 @@ final class SecureStorage {
      * (which Android's Keystore bakes in at key-*generation* time, not
      * per-operation) is deferred — see epic task 1.22's re-lock-enforcement
      * follow-up.
+     *
+     * Package-private, not {@code private} — {@code SecureDatabase.java}
+     * tracks its own cached connection's age against this exact window, so
+     * the database and this file's own per-value Keystore key share one
+     * definition of "how long is a session valid" rather than each hard
+     * -coding an independent copy of {@code 300}.
      */
-    private static final int VALIDITY_SECONDS = 300;
+    static final int VALIDITY_SECONDS = 300;
 
     private SecureStorage() {}
 
@@ -136,8 +142,12 @@ final class SecureStorage {
      * set means the OS can never grant the validity window, matching
      * sovereign RFC 0093 §5 / epic task 1.22's no-device-passcode
      * hard-block case.
+     *
+     * Package-private, not {@code private} — {@code SecureDatabase.java}
+     * runs the identical check before touching its own Keystore-wrapped
+     * database key.
      */
-    private static boolean canUseDeviceAuth(Context context) {
+    static boolean canUseDeviceAuth(Context context) {
         BiometricManager manager = BiometricManager.from(context);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             int authenticators =
@@ -152,15 +162,21 @@ final class SecureStorage {
         return keyguardManager != null && keyguardManager.isDeviceSecure();
     }
 
-    private static SecretKey getOrCreateKey() throws Exception {
+    /**
+     * Package-private and parameterized by {@code alias}, not {@code
+     * private}/hardcoded to {@link #KEY_ALIAS} — {@code SecureDatabase.java}
+     * generates the identical key shape under its own, separate alias to
+     * wrap its database key, keeping the two Keystore entries independent.
+     */
+    static SecretKey getOrCreateKey(String alias) throws Exception {
         KeyStore keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER);
         keyStore.load(null);
-        if (keyStore.containsAlias(KEY_ALIAS)) {
-            return (SecretKey) keyStore.getKey(KEY_ALIAS, null);
+        if (keyStore.containsAlias(alias)) {
+            return (SecretKey) keyStore.getKey(alias, null);
         }
 
         KeyGenParameterSpec.Builder specBuilder = new KeyGenParameterSpec.Builder(
-            KEY_ALIAS,
+            alias,
             KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT
         )
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
@@ -196,8 +212,12 @@ final class SecureStorage {
      * {@code onSuccess} once it succeeds. {@code onSuccess} is responsible
      * for actually using the Keystore key and must itself call {@code
      * completion} exactly once.
+     *
+     * Package-private, not {@code private} — {@code SecureDatabase.java}
+     * shows the identical prompt before touching its own Keystore-wrapped
+     * database key.
      */
-    private static void promptThenRun(FragmentActivity activity, Consumer<JSONObject> completion, Runnable onSuccess) {
+    static void promptThenRun(FragmentActivity activity, Consumer<JSONObject> completion, Runnable onSuccess) {
         BiometricPrompt.PromptInfo.Builder promptBuilder = new BiometricPrompt.PromptInfo.Builder()
             .setTitle("Unlock secure storage");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -264,7 +284,7 @@ final class SecureStorage {
             completion,
             () -> {
                 try {
-                    Object value = new JSONObject(decrypt(getOrCreateKey(), stored)).get("v");
+                    Object value = new JSONObject(decrypt(getOrCreateKey(KEY_ALIAS), stored)).get("v");
                     completion.accept(ok(value));
                 } catch (UserNotAuthenticatedException e) {
                     completion.accept(dismissed());
@@ -292,7 +312,7 @@ final class SecureStorage {
             () -> {
                 try {
                     String plaintext = new JSONObject().put("v", value == null ? JSONObject.NULL : value).toString();
-                    String encrypted = encrypt(getOrCreateKey(), plaintext);
+                    String encrypted = encrypt(getOrCreateKey(KEY_ALIAS), plaintext);
                     prefs(activity).edit().putString(storageKey(pluginId, key), encrypted).apply();
                     completion.accept(ok(JSONObject.NULL));
                 } catch (UserNotAuthenticatedException e) {
@@ -333,7 +353,13 @@ final class SecureStorage {
         completion.accept(ok(JSONObject.NULL));
     }
 
-    private static String encrypt(SecretKey key, String plaintext) throws Exception {
+    /**
+     * Package-private, not {@code private} — {@code SecureDatabase.java}
+     * reuses this to wrap/unwrap its own database key under its own
+     * Keystore alias, rather than duplicating the IV-prefixed AES-GCM
+     * envelope shape.
+     */
+    static String encrypt(SecretKey key, String plaintext) throws Exception {
         Cipher cipher = Cipher.getInstance(TRANSFORMATION);
         cipher.init(Cipher.ENCRYPT_MODE, key);
         byte[] iv = cipher.getIV();
@@ -344,7 +370,7 @@ final class SecureStorage {
         return Base64.encodeToString(combined, Base64.NO_WRAP);
     }
 
-    private static String decrypt(SecretKey key, String stored) throws Exception {
+    static String decrypt(SecretKey key, String stored) throws Exception {
         byte[] combined = Base64.decode(stored, Base64.NO_WRAP);
         byte[] iv = new byte[GCM_IV_LENGTH_BYTES];
         System.arraycopy(combined, 0, iv, 0, GCM_IV_LENGTH_BYTES);
@@ -356,7 +382,8 @@ final class SecureStorage {
         return new String(plaintext, "UTF-8");
     }
 
-    private static JSONObject ok(Object value) {
+    /** Package-private — {@code SecureDatabase.java} builds identically-shaped responses. */
+    static JSONObject ok(Object value) {
         try {
             return new JSONObject().put("status", "ok").put("value", value);
         } catch (JSONException e) {
@@ -364,7 +391,7 @@ final class SecureStorage {
         }
     }
 
-    private static JSONObject unavailable(String capability) {
+    static JSONObject unavailable(String capability) {
         try {
             return new JSONObject().put("status", "unavailable").put("capability", capability);
         } catch (JSONException e) {
@@ -372,7 +399,7 @@ final class SecureStorage {
         }
     }
 
-    private static JSONObject dismissed() {
+    static JSONObject dismissed() {
         try {
             return new JSONObject().put("status", "dismissed");
         } catch (JSONException e) {
@@ -380,7 +407,7 @@ final class SecureStorage {
         }
     }
 
-    private static JSONObject failed(String error) {
+    static JSONObject failed(String error) {
         try {
             return new JSONObject().put("status", "failed").put("error", error);
         } catch (JSONException e) {

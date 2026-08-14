@@ -13,9 +13,12 @@ per [ADR 0004](../adrs/0004-shared-device-bridge-contract-with-desktop.md)'s
 doc originally implied); 20.5 done (native push, environment-gated — real
 credentials/hardware verification still pending, see that task's own note);
 20.6 done (camera.photo); 20.7 done (biometric auth); 20.13 partial (secure
-storage — key custody built and build-verified on both platforms, the
-SQLCipher database itself not started, see that task's own note); 20.9
-still 📋 Planned
+storage — key custody **and** the SQLCipher database now built and
+build-verified on both platforms; interactive end-to-end verification now
+done on iOS (real device-credential round-trip through a live app, plus a
+reference plugin proving actual data persists across a full app kill and
+relaunch); still blocked on Android, for reasons unrelated to this repo's
+own code — see that task's own note); 20.9 still 📋 Planned
 
 ## Overview
 
@@ -367,22 +370,137 @@ schedules).
 
 #### 🚧 20.13 — Encrypted secure-storage capability (sovereign RFC 0093 leg 4)
 
-> **Partial — key custody done, the SQLCipher database is not.** Verified:
-> both platforms build clean with the new `secureStorage` capability wired
-> in (iOS `xcodebuild` against `App.xcodeproj`/scheme `App` for the
-> simulator; Android `:app:assembleDebug`, JDK 21). Same honest gap as
-> 20.7: **not verified**, on either platform, is an actual interactive
-> biometric-or-passcode prompt triggered end-to-end — there is still no
-> real caller (no `device-only` plugin exists yet that calls
-> `sdk.device.secureStorage.*`), so nothing in the app today would trigger
-> the prompt to click through. **Not built at all**, and explicitly out of
-> this task's scope as implemented: the `@capacitor-community/sqlite` +
-> SQLCipher-encrypted database itself. `secureStorage` as shipped here is a
-> Keychain/Keystore-backed key-value store — its one real purpose per RFC
-> 0093 §2 is to hold the Device Storage Key (a small 256-bit value), gated
-> behind the OS's own biometric-or-passcode prompt. The actual encrypted
-> SQLite database `device-only` plugin data would live in is a separate,
-> substantial remaining piece — sovereign epic task 8.20 tracks it.
+> **Key custody and the SQLCipher database are both now built and
+> build-verified on both platforms.** iOS `xcodebuild` against
+> `App.xcodeproj`/scheme `App` for the simulator and Android
+> `:app:assembleDebug` (JDK 21) both compile clean with `SecureDatabase.swift`/
+> `SecureDatabase.java` wired into `Bridge.swift`/`BridgeMessageListener.java`'s
+> `secureStorage` dispatch, replacing `SecureStorage.swift`/`SecureStorage.java`
+> as the live handler (those files stay in the tree as the source of the
+> Keychain/Keystore prompt-and-crypto primitives `SecureDatabase` reuses —
+> see their own doc comments for exactly which methods were widened from
+> `private` to share).
+>
+> **`@capacitor-community/sqlite`, RFC 0093 §1's literally-named pick, turned
+> out to be unusable as designed here** — a genuine finding from this task,
+> not an assumption. Its entire API is JS-facing
+> (`window.Capacitor`/registered-plugin calls), and this shell strips
+> Capacitor's own bridge from the WebView whenever it shows remote content
+> (see `MainViewController.swift`'s "Bridge isolation" doc comment) — the
+> plugin has no native-to-native API to fall back on. The fix links the same
+> underlying native SQLCipher libraries that plugin itself depends on,
+> directly, bypassing the plugin wrapper entirely: `SQLCipher.swift` (the
+> official Zetetic Swift Package, added to the App target's own Package
+> Dependencies — not `CapApp-SPM/Package.swift`, which is Capacitor-CLI-managed)
+> on iOS, and `net.zetetic:sqlcipher-android:4.17.0` + `androidx.sqlite:sqlite`
+> on Android.
+>
+> **The two platforms' key-custody designs genuinely diverge**, not by
+> choice but because Android Keystore keys are non-extractable by design —
+> there is no Keystore equivalent of Keychain's `SecItemCopyMatching`/
+> `kSecReturnData` that hands back raw key bytes:
+>
+> - **iOS**: the 256-bit database key is generated with `SecRandomCopyBytes`
+>   and held directly in the Keychain (a distinct service string from
+>   `SecureStorage.swift`'s own, so a plugin can never reach it through the
+>   public `pluginId`/`key` namespace), gated by the same `.userPresence`
+>   access control every other item in that file uses. Applied to SQLCipher
+>   as a raw hex-literal `PRAGMA key`, not via `sqlite3_key()`'s passphrase
+>   path — the latter runs the value through PBKDF2 as if it were a
+>   low-entropy human passphrase, which is both pointless (nothing to
+>   strengthen in 256 bits of `SecRandomCopyBytes` output) and slow
+>   (SQLCipher's default is 256,000 iterations) on every open.
+> - **Android**: envelope encryption. A `SecureRandom`-generated database key
+>   is wrapped by a dedicated authentication-gated Keystore AES key (its own
+>   alias, `getOrCreateKey()` in `SecureStorage.java` widened to take the
+>   alias as a parameter rather than duplicating the whole
+>   `KeyGenParameterSpec` shape) and the ciphertext lives in its own
+>   `SharedPreferences` file, unwrapped via `Cipher.init()` on every use —
+>   which is still authentication-gated, so the actual security property RFC
+>   0093 §2 asks for (release of the key is gated) holds identically; only
+>   the storage mechanics for the key material differ. Applied to
+>   `net.zetetic`'s `SQLiteDatabase.openOrCreateDatabase(File, byte[], …)` —
+>   the raw-`byte[]` overload, confirmed by inspecting the shipped class file
+>   (`javap`) to exist alongside the `String`-passphrase overloads, giving
+>   Android the same zero-KDF raw-key path iOS gets.
+>
+> Both platforms also mirror iOS's own `SecureStorage.swift` re-lock design:
+> the database connection is cached and reused, re-opened (and thus
+> re-prompted) once `SecureStorage`'s existing 300-second reuse window has
+> elapsed — on iOS this falls out for free from sharing `activeContext()`;
+> Android didn't have an equivalent to share, so `SecureDatabase.java` tracks
+> elapsed wall-clock time against the same `VALIDITY_SECONDS` constant
+> (widened to package-private) instead of re-deriving a second, independently
+> -timed copy of the same policy. The database file is explicitly kept out of
+> device backups on both platforms — `isExcludedFromBackup` on iOS,
+> `getNoBackupFilesDir()` (not `getFilesDir()`) on Android, the latter needed
+> because this app has `android:allowBackup="true"` with no exclusion rules
+> otherwise.
+>
+> **Interactive end-to-end verification is now done on iOS, still blocked on
+> Android — and the Android block is for a reason internal to the emulator,
+> not this repo's code.** The monorepo-side blocker below (`DeviceStorageKeySection.tsx`
+> unreachable on native) has since been fixed there, unblocking a real UI-driven
+> test on both platforms. On iOS: verified live on the Simulator against this
+> repo's own freshly-built app — tapped "Verify it works" in Account → Security,
+> got a real `{status:'ok'}` round-trip through `SecureDatabase.swift` (the
+> device's own passcode/biometric prompt, not a mock), and separately, the
+> `example-device-only` reference plugin (`sovereign` monorepo) wrote a note
+> through the same native `secureStorage` path, survived a full force-kill and
+> relaunch of the app, and read back correctly — proving the write reaches the
+> actual on-disk SQLCipher database, not an in-memory cache a fresh process
+> would lose.
+>
+> On Android, the same UI-driven test got further than the earlier bridge-only
+> probe below but still didn't reach a completed `ok` round-trip, and for a
+> different reason than originally documented: with no device credential
+> configured, the flow correctly and immediately reports the RFC 0093 §5
+> hard-block (`'no-device-auth'`) — itself a real, correct result, not a
+> failure. Setting a PIN on the AVD moved the flow to a genuine credential-
+> confirmation dialog (`'dismissed'`/`'cancelled'`, not `'unavailable'` — a
+> materially different, correct code path proving `BridgeMessageListener.java`
+> and the Keystore-gated dispatch in `SecureDatabase.java` are being exercised
+> for real). But interacting with PIN-related system screens on this specific
+> AVD image (`sovereign-edge`, Android emulator 37.1.11) reproducibly wedged
+> the whole emulator — SystemUI became unresponsive, `screencap`/`dumpsys`
+> hung, and `adb devices` eventually reported the device `offline`, requiring
+> a hard kill and restart of the emulator process each time, on multiple
+> independent attempts (with both hardware and `-gpu swiftshader_indirect`
+> software rendering). This reads as a more severe manifestation of the same
+> class of emulator instability already noted below for `BiometricPrompt`'s
+> device-credential fallback — not a `SecureDatabase.java`/`BridgeMessageListener.java`
+> bug, since the dispatch, gating, and OS hand-off all happen exactly as
+> coded up to that point. Genuine on-device testing (tracked as still-needed,
+> matching `docs/pwa-real-device-testing.md`'s note for the web side) remains
+> the way to settle the Android `ok` path conclusively; it wasn't available in
+> this environment, and repeated emulator crashes made further attempts an
+> unproductive use of time rather than a code question.
+>
+> **A second finding, this one in the `sovereign` monorepo, not here — since
+> fixed there:** the intended UI entry point for this whole capability —
+> Account → Security → "Device Storage Key" (`DeviceStorageKeySection.tsx`) —
+> was unreachable on _any_ native shell, on _either_ platform, by a
+> pre-existing frontend bug unrelated to this task. Its status check called
+> `getDeviceStorageKeyStatus()` unconditionally, which is explicitly
+> documented (in its own doc comment, in `packages/sdk/src/device-only-storage.ts`)
+> as the **web/PWA-only** path — it checks `isWebAuthnAvailable()`/
+> `isOpfsAvailable()`/`isUserVerifyingPlatformAuthenticatorAvailable()`, never
+> the bridge's `supports('secureStorage')`/`getTransport()`. On Android's
+> Chrome WebView (no WebAuthn PRF/OPFS support) this rendered as
+> `'unsupported'` — "needs a modern browser... use the native app instead,"
+> ironic advice from inside the native app. On iOS's WKWebView (which _does_
+> implement WebAuthn + OPFS) it got one step further and rendered
+> `'no-device-auth'` instead, for the same underlying reason: it was still
+> asking the _web_ platform-authenticator question, never the bridge. This
+> was confirmed live on both platforms against this repo's own freshly-built
+> apps, not inferred from reading the code alone. Fixed on the monorepo side
+> with a transport-aware dispatcher (`supports('secureStorage')` picked
+> between a native branch — no enrollment step, since native needs none — and
+> the original web/PWA flow) — see `sovereign`'s own RFC 0093 changelog (v0.8)
+> for the fix and its live verification. The same class of bug was also found
+> and fixed in `device-only-kv.ts` (the plugin-data storage primitive itself,
+> distinct from this status-check UI) and in the `example-device-only`
+> reference plugin, which had independently made the identical mistake.
 >
 > **A pre-existing bug fixed along the way, unrelated to this task's own
 > scope:** `biometrics.confirm` (task 20.7) was dispatched in both
@@ -432,6 +550,25 @@ storage file could bypass.
   something this task's wire contract carries today.
 - `secureStorage` added to both platforms' handshake `capabilities` array,
   alongside the `biometrics.confirm` fix noted above.
+- `SecureDatabase.swift` (iOS) — the SQLCipher `kv(plugin_id, key, value)`
+  table this file's own get/set/remove/keys/clear operate against; database
+  key generation/custody and raw-key `PRAGMA key` application as described
+  above; a `NSLock`-guarded cached connection (unlike `SecureStorage.swift`'s
+  own unguarded `sharedContext` cache, since a concurrent double-open of a
+  stateful native resource is a worse failure mode than a redundant
+  re-prompt); backup-excluded via `isExcludedFromBackup`.
+- `SecureDatabase.java` (Android) — same `kv` schema and op set against
+  `net.zetetic:sqlcipher-android`'s `SQLiteDatabase`; envelope-encrypted
+  database key as described above; a `synchronized`-block-guarded cached
+  connection with wall-clock re-lock tracking against `SecureStorage.java`'s
+  shared `VALIDITY_SECONDS`; stored under `getNoBackupFilesDir()`.
+- `ios/App/App.xcodeproj/project.pbxproj` — `SQLCipher.swift` added as an
+  SPM package dependency of the App target (via the `xcodeproj` Ruby gem,
+  not hand-edited — an SPM package reference touches enough of the object
+  graph that manual editing was judged too risky), `SQLITE_HAS_CODEC=1` set
+  on both build configurations' `GCC_PREPROCESSOR_DEFINITIONS`.
+- `android/app/build.gradle` — `net.zetetic:sqlcipher-android:4.17.0` +
+  `androidx.sqlite:sqlite:2.4.0` added as dependencies.
 
 **Dependencies:** Task 20.3 (bridge adapter); the monorepo-side permission
 and protocol semantics (`device:secureStorage`, `packages/sdk/src/device-client.ts`'s
@@ -445,10 +582,24 @@ that a new capability is a `sovereign` monorepo change first.
 - [x] Never biometric-only — both key-generation paths accept the device
       lock-screen credential as well as biometrics, on every supported API
       level.
-- [ ] An actual interactive prompt verified end-to-end — blocked on a real
-      caller existing; not a regression, matches 20.7's own shipped state.
-- [ ] `@capacitor-community/sqlite` + SQLCipher database — not started;
-      tracked under sovereign epic task 8.20.
+- [x] `@capacitor-community/sqlite` + SQLCipher database — built on both
+      platforms; the plugin itself replaced with direct SQLCipher linking
+      for the reasons above, but the actual deliverable (an encrypted,
+      device-auth-gated relational store behind the `secureStorage`
+      capability) is complete and build-verified.
+- [x] An actual interactive prompt verified end-to-end, on iOS — the
+      monorepo-side `DeviceStorageKeySection.tsx` bug above is fixed, and a
+      real UI-driven round-trip (plus a reference plugin proving persistence
+      across a full app kill/relaunch) both succeed on the iOS Simulator.
+- [ ] The same, on Android — still blocked, but by a narrower reason than
+      before: the UI caller now exists and reaches a real credential-
+      confirmation dialog once a device credential is configured (a
+      materially different, correct result from the earlier hard `'unavailable'`
+      block), but this specific AVD image's SystemUI reproducibly wedges the
+      whole emulator when interacting with PIN/credential screens, blocking
+      confirmation of the completed `ok` path in this environment. Not a
+      regression in this repo's own code — see the task note above for the
+      evidence trail.
 
 ## Beyond the current task list
 
